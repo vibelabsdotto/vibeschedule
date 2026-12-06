@@ -1,3 +1,5 @@
+import type { FeedMedia } from '../posts/post.media';
+
 // Contracts of GET /analytics/overview and GET /analytics/account/:id.
 // Metric values are lifetime counts of the posts published in a period, so a
 // day's value belongs to the posts published that day, not to views on that day.
@@ -49,6 +51,9 @@ export interface AnalyticsPost {
   // its format: the one of that post or the one given afterwards to a post
   // published by hand
   format: { id: string; name: string } | null;
+  // only on request (`media=1`): slides or video and cover on R2, null when
+  // nothing is archived yet (helpers/posts/post.media.ts)
+  media?: FeedMedia | null;
 }
 
 export interface AccountAnalytics {

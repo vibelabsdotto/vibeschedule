@@ -21,6 +21,8 @@ import { ClipperApplicationsService } from '@vibeschedule/nestjs-libraries/datab
 import { InspirationService } from '@vibeschedule/nestjs-libraries/database/prisma/inspiration/inspiration.service';
 import { InspirationRepository } from '@vibeschedule/nestjs-libraries/database/prisma/inspiration/inspiration.repository';
 import { PfmClient } from '@vibeschedule/nestjs-libraries/integrations/pfm.client';
+import { FeedMediaService } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/feed.media.service';
+import { MediaArchiveStorage } from '@vibeschedule/nestjs-libraries/upload/media.archive';
 
 @Global()
 @Module({
@@ -33,6 +35,8 @@ import { PfmClient } from '@vibeschedule/nestjs-libraries/integrations/pfm.clien
     OrganizationRepository,
     IntegrationService,
     IntegrationRepository,
+    FeedMediaService,
+    MediaArchiveStorage,
     ChannelUsersService,
     ClipperPayService,
     ClipperRepository,

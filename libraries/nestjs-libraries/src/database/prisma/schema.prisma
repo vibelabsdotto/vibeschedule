@@ -182,6 +182,42 @@ model FeedPostFormat {
   @@index([formatId])
 }
 
+/// The media of a published post on R2: every slide of a photo post or the
+/// video, and the cover. Platform CDN links expire (TikTok after about ten
+/// days), the copy does not. Keyed like FeedPostFormat by channel and
+/// platform_post_id, so posts published by hand or in another tool have it
+/// too; never a Post. Rules in helpers/posts/post.media.ts, filled by
+/// FeedMediaService on every feed fetch and by uploads
+/// (PUT /public/v1/integrations/:id/posts/media).
+model FeedPostMedia {
+  integrationId  String
+  platformPostId String
+  /// R2 URLs in order: the slides of a photo post, or the video
+  files          String[]
+  /// where `files` came from; null while only the cover is known
+  source         FeedMediaSource?
+  /// R2 copy of the cover the feed reports
+  cover          String?
+  kind           FeedMediaKind?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  integration    Integration      @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@id([integrationId, platformPostId])
+}
+
+enum FeedMediaSource {
+  /// the media of the vibeschedule post that was published
+  POST
+  /// sent in from outside, e.g. slides read in a browser
+  UPLOAD
+}
+
+enum FeedMediaKind {
+  PHOTO
+  VIDEO
+}
+
 /// A post on the public profile of a channel without a connection
 /// (pending.channel.ts). PfM has no feed for such a channel, so a collector
 /// reads the profile without a login and sends what it shows
@@ -274,6 +310,7 @@ model Integration {
   posts              Post[]
   formats            IntegrationFormat[]
   feedFormats        FeedPostFormat[]
+  feedMedia          FeedPostMedia[]
   offlineFeed        OfflineFeedPost[]
   users              UserIntegration[]
   clipperAccount     ClipperAccount?

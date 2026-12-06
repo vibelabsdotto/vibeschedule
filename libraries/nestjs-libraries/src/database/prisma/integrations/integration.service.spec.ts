@@ -80,7 +80,7 @@ const setup = (
         ...a,
       })),
   };
-  return new IntegrationService(repository as never, pfm as never);
+  return new IntegrationService(repository as never, pfm as never, {} as never);
 };
 
 const pending = (accountId: string, id = 'p1'): Row => ({
@@ -262,7 +262,7 @@ test('taking profiles from TikTok leaves channels without a connection out', asy
       return { name: 'fresh', picture: null };
     },
   };
-  const service = new IntegrationService(repository as never, pfm as never);
+  const service = new IntegrationService(repository as never, pfm as never, {} as never);
   const { channels } = await service.refreshProfiles('org');
   assert.deepEqual(asked, ['spc_1']);
   assert.deepEqual(
@@ -284,7 +284,7 @@ const offlineSetup = () => {
   };
   return {
     created,
-    service: new IntegrationService(repository as never, {} as never),
+    service: new IntegrationService(repository as never, {} as never, {} as never),
   };
 };
 
@@ -376,7 +376,7 @@ const offlineFeedSetup = () => {
   return {
     saved,
     asked,
-    service: new IntegrationService(repository as never, pfm as never),
+    service: new IntegrationService(repository as never, pfm as never, {} as never),
   };
 };
 

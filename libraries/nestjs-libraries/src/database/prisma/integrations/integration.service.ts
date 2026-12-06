@@ -29,6 +29,11 @@ import {
   normalizeHandle,
 } from '@vibeschedule/helpers/channels/channel.handle';
 import { ChannelFilter } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/channel.filter';
+import {
+  FeedMediaService,
+  MediaUpload,
+} from '@vibeschedule/nestjs-libraries/database/prisma/integrations/feed.media.service';
+import { findFeedPost } from '@vibeschedule/helpers/formats/feed.post.ref';
 import { IntegrationTimeDto } from '@vibeschedule/nestjs-libraries/dtos/integrations/integration.time.dto';
 import {
   PfmClient,
@@ -83,12 +88,15 @@ dayjs.extend(utc);
 const MAX_FEED_PAGES = 30;
 const FEED_TTL = 5 * 60_000;
 const FEED_CONCURRENCY = 4;
+// how far back a post given by link or id is looked up in the feed
+const FEED_LOOKUP_DAYS = 365;
 
 @Injectable()
 export class IntegrationService {
   constructor(
     private _integrationRepository: IntegrationRepository,
-    private _pfmClient: PfmClient
+    private _pfmClient: PfmClient,
+    private _feedMedia: FeedMediaService
   ) {}
 
   private readonly _logger = new Logger(IntegrationService.name);
@@ -629,7 +637,43 @@ export class IntegrationService {
       }
       cursor = meta.cursor;
     }
+    this._feedMedia.archiveFetched(internalId, posts);
     return posts;
+  }
+
+  // A published post of the channel by its link, platform id or PfM id; the
+  // cached feed first, then a fresh one for a post that just went out
+  async findPublished(internalId: string, ref: string) {
+    const since = dayjs.utc().subtract(FEED_LOOKUP_DAYS, 'day').startOf('day');
+    const item =
+      findFeedPost(await this.feedPosts(internalId, since), ref) ||
+      findFeedPost(await this.feedPosts(internalId, since, true), ref);
+    if (!item?.platform_post_id) {
+      throw new NotFoundException(
+        'Post nicht im Feed dieses Kanals gefunden (Link oder ID prüfen)'
+      );
+    }
+    return item;
+  }
+
+  // Slides (or other images) of a published post for the media archive, in
+  // order, e.g. read in a browser: the feed has only the cover of a TikTok
+  // photo post published outside vibeschedule
+  async uploadFeedMedia(
+    org: string,
+    id: string,
+    ref: string,
+    uploads: MediaUpload[]
+  ) {
+    const channel = await this.getIntegrationOrThrow(org, id);
+    const post = await this.findPublished(channel.internalId, ref);
+    return {
+      integrationId: channel.id,
+      platformPostId: post.platform_post_id!,
+      url: post.platform_url || null,
+      postedAt: post.posted_at || null,
+      media: await this._feedMedia.upload(channel, post, uploads),
+    };
   }
 
   // Daily totals of every metric the platform reports, from the PfM feed of
@@ -683,11 +727,13 @@ export class IntegrationService {
 
   // KPIs of a channel for the last `days` days against the days before,
   // with the daily series and every post of the period
+  // `withMedia` adds the archived slides and cover of every post
   async accountAnalytics(
     org: string,
     id: string,
     days: number,
-    fresh = false
+    fresh = false,
+    withMedia = false
   ): Promise<AccountAnalytics> {
     const integration = (
       await this._integrationRepository.getIntegrationsList(org)
@@ -713,6 +759,9 @@ export class IntegrationService {
       integration.id,
       uniq(report.currentPosts.flatMap((p) => p.platform_post_id || []))
     );
+    const media = withMedia
+      ? await this._feedMedia.forFeed(integration, report.currentPosts)
+      : null;
     const linkOf = (p: PfmFeedPost) =>
       links.find(
         (l) =>
@@ -747,6 +796,9 @@ export class IntegrationService {
             feedFormats.find((f) => f.platformPostId === p.platform_post_id)
               ?.format ||
             null,
+          ...(media
+            ? { media: media.get(p.platform_post_id || '') || null }
+            : {}),
         };
       }),
       fetchedAt: new Date().toISOString(),

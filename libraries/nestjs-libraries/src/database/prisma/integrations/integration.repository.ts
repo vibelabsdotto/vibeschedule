@@ -8,6 +8,7 @@ import {
   channelWhere,
 } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/channel.filter';
 import { TeamUser } from '@vibeschedule/helpers/channels/channel.filter';
+import { FeedMedia } from '@vibeschedule/helpers/posts/post.media';
 import { randomUUID } from 'crypto';
 import {
   NOT_AT_PFM_PREFIXES,
@@ -66,8 +67,44 @@ export class IntegrationRepository {
     private _feedFormats: PrismaRepository<'feedPostFormat'>,
     private _inspiration: PrismaRepository<'inspirationLink'>,
     private _clipperAccounts: PrismaRepository<'clipperAccount'>,
-    private _offlineFeed: PrismaRepository<'offlineFeedPost'>
+    private _offlineFeed: PrismaRepository<'offlineFeedPost'>,
+    private _feedMedia: PrismaRepository<'feedPostMedia'>
   ) {}
+
+  // the channel behind a feed, for work done after fetching it
+  channelByInternalId(internalId: string) {
+    return this._integration.model.integration.findFirst({
+      where: { internalId, deletedAt: null },
+      select: { id: true, organizationId: true, providerIdentifier: true },
+    });
+  }
+
+  // the archived media of published posts (FeedPostMedia)
+  feedMediaFor(integrationId: string, platformPostIds: string[]) {
+    if (!platformPostIds.length) return Promise.resolve([]);
+    return this._feedMedia.model.feedPostMedia.findMany({
+      where: { integrationId, platformPostId: { in: platformPostIds } },
+      select: {
+        platformPostId: true,
+        files: true,
+        source: true,
+        cover: true,
+        kind: true,
+      },
+    });
+  }
+
+  saveFeedMedia(
+    integrationId: string,
+    platformPostId: string,
+    media: FeedMedia
+  ) {
+    return this._feedMedia.model.feedPostMedia.upsert({
+      where: { integrationId_platformPostId: { integrationId, platformPostId } },
+      create: { integrationId, platformPostId, ...media },
+      update: media,
+    });
+  }
 
   // the profile posts of a channel without a connection, newest first
   offlineFeed(internalId: string, platformPostId?: string) {
@@ -567,6 +604,7 @@ export class IntegrationRepository {
         id: true,
         pfmPostId: true,
         releaseId: true,
+        image: true,
         format: { select: { id: true, name: true } },
       },
     });

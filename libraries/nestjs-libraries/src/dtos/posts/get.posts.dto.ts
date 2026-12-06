@@ -20,4 +20,9 @@ export class GetPostsDto {
   @IsOptional()
   @IsString()
   clippers?: string;
+
+  /** `1` adds the media URLs of every post (public API) */
+  @IsOptional()
+  @IsString()
+  media?: string;
 }

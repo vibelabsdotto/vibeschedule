@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
-import { apiUrl, request, uploadFile } from './api';
+import { apiUrl, request, uploadFile, uploadPostMedia } from './api';
 import { buildPost } from './posts';
 import { idList, resolveId } from './resolve';
 
@@ -1000,7 +1000,12 @@ yargs(hideBin(process.argv))
           type: 'string',
         })
         .option('user', userOption)
-        .option('clippers', clippersOption),
+        .option('clippers', clippersOption)
+        .option('media', {
+          describe: 'Medien-URLs jedes Posts mitgeben (Slides in Reihenfolge)',
+          type: 'boolean',
+          default: false,
+        }),
     async (argv) => {
       const day = 24 * 60 * 60 * 1000;
       const query = new URLSearchParams({
@@ -1010,6 +1015,7 @@ yargs(hideBin(process.argv))
       if (argv.app) query.set('app', argv.app);
       if (argv.user) query.set('user', argv.user);
       if (!argv.clippers) query.set('clippers', 'no');
+      if (argv.media) query.set('media', '1');
       print(await request(`/posts?${query}`));
     }
   )
@@ -1279,6 +1285,46 @@ yargs(hideBin(process.argv))
     }
   )
   .command(
+    'posts:media <id> <post> <media..>',
+    'Slides eines veröffentlichten Posts ins Medienarchiv laden, z. B. eines von Hand geposteten TikTok-Fotoposts',
+    (y) =>
+      y
+        .positional('id', {
+          describe: 'Kanal-ID',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('post', {
+          describe: 'Link des Posts, Plattform-ID oder Post-for-Me-ID',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('media', {
+          describe:
+            'Bilder (JPEG, PNG, WebP) als Dateien oder URLs, höchstens 35. Dateien gehen nach Namen (…_2 vor …_10), URLs in der angegebenen Reihenfolge. Ersetzt die bisherigen Slides.',
+          type: 'string',
+          array: true,
+          demandOption: true,
+        })
+        .example(
+          '$0 posts:media abc123 7701653959865355552 slides/7701653959865355552_*.jpg',
+          'Alle Slides eines Fotoposts aus einem Ordner'
+        )
+        .example(
+          '$0 posts:media abc123 https://www.tiktok.com/@bulk108/photo/7701653959865355552 https://p16-…/1.jpeg https://p16-…/2.jpeg',
+          'Slides direkt von ihren URLs'
+        ),
+    async (argv) => {
+      print(
+        await uploadPostMedia(
+          `/integrations/${enc(argv.id)}/posts/media`,
+          argv.post,
+          argv.media.map(String)
+        )
+      );
+    }
+  )
+  .command(
     'posts:set-format <id> [post] [format]',
     'Format eines veröffentlichten Posts setzen, auch wenn er von Hand gepostet wurde',
     (y) =>
@@ -1543,10 +1589,17 @@ yargs(hideBin(process.argv))
           describe: 'Cache umgehen und den Feed neu laden',
           type: 'boolean',
           default: false,
+        })
+        .option('media', {
+          describe:
+            'Pro Post die archivierten Medien auf R2: Slides bzw. Video, Cover, Art (PHOTO/VIDEO)',
+          type: 'boolean',
+          default: false,
         }),
     async (argv) => {
       const query = new URLSearchParams({ days: String(argv.days) });
       if (argv.fresh) query.set('fresh', '1');
+      if (argv.media) query.set('media', '1');
       print(await request(`/analytics/account/${enc(argv.id)}?${query}`));
     }
   )

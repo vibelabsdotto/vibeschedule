@@ -72,12 +72,17 @@ export class PostsService {
     private _manualPostsService: ManualPostsService
   ) {}
 
-  async getPosts(orgId: string, query: GetPostsDto, filter?: ChannelFilter) {
+  async getPosts(
+    orgId: string,
+    query: GetPostsDto,
+    filter?: ChannelFilter,
+    withImage = false
+  ) {
     await Promise.all([
       this.reconcile(orgId),
       this._manualPostsService.linkPending(orgId),
     ]);
-    return this._postRepository.getPosts(orgId, query, filter);
+    return this._postRepository.getPosts(orgId, query, filter, withImage);
   }
 
   async getPostsMinified(

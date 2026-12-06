@@ -59,16 +59,57 @@ export async function request(
   return text ? JSON.parse(text) : null;
 }
 
+const fileBlob = (file: string) =>
+  new Blob([readFileSync(file)], {
+    type: MIME_TYPES[extname(file).toLowerCase()] || 'application/octet-stream',
+  });
+
 // to the media library, or another upload route such as a clipper avatar
 export function uploadFile(file: string, path = '/upload') {
   const form = new FormData();
-  form.append(
-    'file',
-    new Blob([readFileSync(file)], {
-      type:
-        MIME_TYPES[extname(file).toLowerCase()] || 'application/octet-stream',
-    }),
-    basename(file)
-  );
+  form.append('file', fileBlob(file), basename(file));
   return request(path, { method: 'POST', body: form });
+}
+
+const isUrl = (value: string) => /^https?:\/\//i.test(value);
+
+// A shell glob puts slide_10 before slide_2, so local files go by their name
+// as Finder sorts it; a list with URLs stays as given
+export const mediaOrder = (items: string[]) =>
+  items.some(isUrl)
+    ? items
+    : [...items].sort((a, b) =>
+        basename(a).localeCompare(basename(b), undefined, { numeric: true })
+      );
+
+// a URL (e.g. a TikTok CDN link) is loaded here and sent like a file
+async function mediaPart(item: string) {
+  if (!isUrl(item)) {
+    return { blob: fileBlob(item), name: basename(item) };
+  }
+  const response = await fetch(item).catch((err: Error) => {
+    throw new Error(`${item} nicht erreichbar (${err.message})`);
+  });
+  if (!response.ok) {
+    throw new Error(`${item} nicht geladen (HTTP ${response.status})`);
+  }
+  return {
+    blob: await response.blob(),
+    name: basename(new URL(item).pathname) || 'media',
+  };
+}
+
+// the slides (or other images) of a published post, in order
+export async function uploadPostMedia(
+  path: string,
+  post: string,
+  items: string[]
+) {
+  const form = new FormData();
+  form.append('post', post);
+  for (const item of mediaOrder(items)) {
+    const { blob, name } = await mediaPart(item);
+    form.append('files', blob, name);
+  }
+  return request(path, { method: 'PUT', body: form });
 }
