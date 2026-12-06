@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useModals } from '@vibeschedule/frontend/components/layout/new-modal';
 import { useFetch } from '@vibeschedule/helpers/utils/custom.fetch';
+import { responseMessage } from '@vibeschedule/frontend/lib/response-message';
 import { useT } from '@vibeschedule/react/translation/get.transation.service.client';
 import { Button } from '@vibeschedule/frontend/components/ui/button';
 import { Input } from '@vibeschedule/frontend/components/ui/input';
@@ -310,7 +311,9 @@ const OfflineChannelForm: FC<{
           }),
         });
         if (!response.ok) {
-          toast.error(t('offline_channel_failed'));
+          toast.error(
+            (await responseMessage(response)) || t('offline_channel_failed')
+          );
           return;
         }
         toast.success(t('offline_channel_created'));

@@ -45,6 +45,16 @@ test('a channel without a connection is offline, not pending', () => {
   }
 });
 
+test('a channel without a connection never resolves to a clipper account', () => {
+  // even an id that carries a clipper account id or the pending prefix
+  for (const id of ['acc1', 'pending:acc1']) {
+    const channel = offlineInternalId(id);
+    assert.notEqual(channel, pendingInternalId('acc1'));
+    assert.equal(isPendingChannel(channel), false);
+    assert.equal(pendingAccountId(channel), null);
+  }
+});
+
 test('PfM knows neither pending nor offline channels', () => {
   assert.equal(notAtPfm('pending:a'), true);
   assert.equal(notAtPfm('offline:c1'), true);

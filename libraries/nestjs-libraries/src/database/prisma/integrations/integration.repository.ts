@@ -8,10 +8,8 @@ import {
   channelWhere,
 } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/channel.filter';
 import { TeamUser } from '@vibeschedule/helpers/channels/channel.filter';
-import { randomUUID } from 'crypto';
 import {
   NOT_AT_PFM_PREFIXES,
-  offlineInternalId,
   pendingInternalId,
 } from '@vibeschedule/helpers/channels/pending.channel';
 
@@ -108,6 +106,14 @@ export class IntegrationRepository {
     });
   }
 
+  /** one channel as getIntegrationsList has it */
+  getListedIntegration(org: string, id: string) {
+    return this._integration.model.integration.findFirst({
+      where: { organizationId: org, id, deletedAt: null },
+      include: { app: true, users: channelUsersInclude(org) },
+    });
+  }
+
   getIntegrationById(org: string, id: string) {
     return this._integration.model.integration.findFirst({
       where: { organizationId: org, id, deletedAt: null },
@@ -173,10 +179,12 @@ export class IntegrationRepository {
   }
 
   // a channel without a connection (pending.channel.ts), posted by hand only;
-  // whoever makes it is responsible for it
+  // whoever makes it is responsible for it. Name and picture are set by hand
+  // (profileSetAt), like PUT /integrations/:id/profile.
   createOffline(
     org: string,
     data: {
+      internalId: string;
       providerIdentifier: string;
       name: string;
       profile: string | null;
@@ -191,8 +199,8 @@ export class IntegrationRepository {
       data: {
         ...fields,
         organizationId: org,
-        internalId: offlineInternalId(randomUUID()),
         manualOnly: true,
+        profileSetAt: new Date(),
         ...(userId ? { users: { create: [{ userId }] } } : {}),
       },
       select: { id: true },

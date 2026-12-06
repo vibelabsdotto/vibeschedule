@@ -781,6 +781,7 @@ yargs(hideBin(process.argv))
         : /^https:\/\//.test(argv.picture)
         ? argv.picture
         : ((await uploadFile(argv.picture)) as { path: string }).path;
+      // the channel as integrations:list shows it
       const channel: { id: string } = await request('/integrations/offline', {
         method: 'POST',
         body: {
@@ -791,13 +792,14 @@ yargs(hideBin(process.argv))
           appId: argv.app ? await resolveApp(argv.app) : null,
         },
       });
-      if (argv.users) {
-        await request(`/integrations/${enc(channel.id)}/users`, {
-          method: 'PUT',
-          body: { userIds: await resolveUsers(argv.users) },
-        });
-      }
-      print(channel);
+      // answers with the new users and manualOnly
+      const users = argv.users
+        ? await request(`/integrations/${enc(channel.id)}/users`, {
+            method: 'PUT',
+            body: { userIds: await resolveUsers(argv.users) },
+          })
+        : {};
+      print({ ...channel, ...users });
     }
   )
   .command(
