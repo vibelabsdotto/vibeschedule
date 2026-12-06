@@ -51,6 +51,34 @@ import {
 import { OfflineChannelDto } from '@vibeschedule/nestjs-libraries/dtos/integrations/offline.channel.dto';
 import { OfflineFeedDto } from '@vibeschedule/nestjs-libraries/dtos/integrations/offline.feed.dto';
 
+type ListedIntegration = Awaited<
+  ReturnType<IntegrationService['getIntegrationsList']>
+>[number];
+
+// a channel as the public API and the CLI show it
+const publicChannel = (integration: ListedIntegration) => ({
+  id: integration.id,
+  name: integration.customName || integration.name,
+  identifier: integration.providerIdentifier,
+  picture: integration.picture,
+  disabled: integration.disabled,
+  // posts of this channel are published by hand, never through PfM
+  manualOnly: integration.manualOnly,
+  // a clipper's onboarding account that is not connected yet: plan its
+  // posts here (by hand), they stay when it gets connected
+  pending: isPendingChannel(integration),
+  // never connected: posted by hand somewhere PfM does not reach
+  offline: isOfflineChannel(integration),
+  profile: integration.profile,
+  // the real @ (PfM's profile is only the display name) and its page
+  handle: integration.handle,
+  url: channelUrl(integration.providerIdentifier, integration.handle),
+  app: integration.app
+    ? { id: integration.app.id, name: integration.app.name }
+    : null,
+  users: toTeamUsers(integration.users),
+});
+
 @Controller('/public/v1')
 export class PublicIntegrationsController {
   constructor(
@@ -114,38 +142,25 @@ export class PublicIntegrationsController {
         org.id,
         channelFilter({ app, user, clippers })
       )
-    ).map((integration) => ({
-      id: integration.id,
-      name: integration.customName || integration.name,
-      identifier: integration.providerIdentifier,
-      picture: integration.picture,
-      disabled: integration.disabled,
-      // posts of this channel are published by hand, never through PfM
-      manualOnly: integration.manualOnly,
-      // a clipper's onboarding account that is not connected yet: plan its
-      // posts here (by hand), they stay when it gets connected
-      pending: isPendingChannel(integration),
-      // never connected: posted by hand somewhere PfM does not reach
-      offline: isOfflineChannel(integration),
-      profile: integration.profile,
-      // the real @ (PfM's profile is only the display name) and its page
-      handle: integration.handle,
-      url: channelUrl(integration.providerIdentifier, integration.handle),
-      app: integration.app
-        ? { id: integration.app.id, name: integration.app.name }
-        : null,
-      users: toTeamUsers(integration.users),
-    }));
+    ).map(publicChannel);
   }
 
   // a channel without a connection (pending.channel.ts), e.g. for an account
-  // on a cloud phone; the responsible people are set with /integrations/:id/users
+  // on a cloud phone; the responsible people are set with /integrations/:id/users.
+  // Answers with the channel as GET /integrations lists it.
   @Post('/integrations/offline')
-  createOffline(
+  async createOffline(
     @GetOrgFromRequest() org: Organization,
     @Body() body: OfflineChannelDto
   ) {
-    return this._integrationService.createOffline(org.id, body, null);
+    const { id } = await this._integrationService.createOffline(
+      org.id,
+      body,
+      null
+    );
+    return publicChannel(
+      await this._integrationService.getListedIntegrationOrThrow(org.id, id)
+    );
   }
 
   // what the public profile of a channel without a connection shows, read by

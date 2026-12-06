@@ -2,6 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { IntegrationService } from './integration.service';
 import { PfmClient } from '@vibeschedule/nestjs-libraries/integrations/pfm.client';
+import {
+  isOfflineChannel,
+  isPendingChannel,
+  pendingAccountId,
+} from '@vibeschedule/helpers/channels/pending.channel';
 
 interface Row {
   id: string;
@@ -303,7 +308,9 @@ test('a channel without a connection keeps the handle without @', async () => {
     ),
     { id: 'c1' }
   );
-  assert.deepEqual(created[0], {
+  const { internalId, ...fields } = created[0];
+  assert.match(String(internalId), /^offline:[0-9a-f-]{36}$/);
+  assert.deepEqual(fields, {
     providerIdentifier: 'instagram',
     name: 'Tourform',
     profile: 'tourform.app',
@@ -312,6 +319,79 @@ test('a channel without a connection keeps the handle without @', async () => {
     appId: 'a1',
     userId: 'u1',
   });
+});
+
+test('a channel without a connection never stands for a clipper account', async () => {
+  const { created, service } = offlineSetup();
+  await service.createOffline('org', { platform: 'tiktok', name: 'A' }, null);
+  await service.createOffline('org', { platform: 'tiktok', name: 'B' }, null);
+  const [a, b] = created.map((c) => String(c.internalId));
+  assert.notEqual(a, b);
+  for (const id of [a, b]) {
+    // adoptPending, channelArrived and the clipper pay only take these
+    assert.equal(isPendingChannel(id), false);
+    assert.equal(pendingAccountId(id), null);
+    assert.equal(isOfflineChannel(id), true);
+  }
+});
+
+test('a channel without a connection takes the handle like PUT /integrations/:id/handle', async () => {
+  const { created, service } = offlineSetup();
+  await service.createOffline(
+    'org',
+    {
+      platform: 'tiktok',
+      name: 'Tour Swing',
+      username: 'https://www.tiktok.com/@Tourswing.Breakdown?lang=de',
+    },
+    null
+  );
+  assert.equal(created[0].handle, 'tourswing.breakdown');
+  assert.equal(created[0].profile, 'tourswing.breakdown');
+  // an unusable handle is an error, not a channel without its @
+  await assert.rejects(
+    service.createOffline(
+      'org',
+      { platform: 'tiktok', name: 'x', username: 'tour swing!' },
+      null
+    ),
+    /Kein gültiger Handle/
+  );
+  assert.equal(created.length, 1);
+});
+
+test('a channel without a connection keeps only a picture that does not expire', async () => {
+  const bucket = process.env.CLOUDFLARE_BUCKET_URL;
+  process.env.CLOUDFLARE_BUCKET_URL = 'https://media.example';
+  try {
+    const { created, service } = offlineSetup();
+    await service.createOffline(
+      'org',
+      {
+        platform: 'tiktok',
+        name: 'x',
+        picture: 'https://media.example/avatars/x.jpg',
+      },
+      null
+    );
+    assert.equal(created[0].picture, 'https://media.example/avatars/x.jpg');
+    // a link that cannot be copied to the bucket (here: blocked, no request)
+    await assert.rejects(
+      service.createOffline(
+        'org',
+        { platform: 'tiktok', name: 'x', picture: 'https://127.0.0.1/x.jpg' },
+        null
+      ),
+      /Bild/
+    );
+    assert.equal(created.length, 1);
+  } finally {
+    if (bucket === undefined) {
+      delete process.env.CLOUDFLARE_BUCKET_URL;
+    } else {
+      process.env.CLOUDFLARE_BUCKET_URL = bucket;
+    }
+  }
 });
 
 test('a channel without a connection needs a known platform, a name and an existing app', async () => {

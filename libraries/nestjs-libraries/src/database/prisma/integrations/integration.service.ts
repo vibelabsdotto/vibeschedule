@@ -21,8 +21,10 @@ import {
   isOfflineChannel,
   isPendingChannel,
   notAtPfm,
+  offlineInternalId,
   pendingInternalId,
 } from '@vibeschedule/helpers/channels/pending.channel';
+import { randomUUID } from 'crypto';
 import {
   channelUrl,
   handleFromFeed,
@@ -230,14 +232,28 @@ export class IntegrationService {
     ) {
       throw new NotFoundException('App nicht gefunden');
     }
-    const username = data.username?.trim().replace(/^@+/, '') || null;
+    // the @ for the channel's page, parsed like PUT /integrations/:id/handle;
+    // no feed teaches it later
+    const typed = data.username?.trim();
+    const handle = typed ? normalizeHandle(typed) : null;
+    if (typed && !handle) {
+      throw new BadRequestException('Kein gültiger Handle');
+    }
+    const internalId = offlineInternalId(randomUUID());
+    // like PUT /integrations/:id/profile: a platform link expires, so the
+    // picture is copied to our bucket
+    const link = data.picture?.trim();
+    const picture = link ? await stableAvatarUrl(internalId, link) : null;
+    if (link && !picture) {
+      throw new BadRequestException('Das Bild ließ sich nicht laden');
+    }
     return this._integrationRepository.createOffline(orgId, {
+      internalId,
       providerIdentifier: data.platform,
       name,
-      profile: username,
-      // the @ for the channel's page (channel.handle.ts), no feed teaches it
-      handle: normalizeHandle(username),
-      picture: data.picture?.trim() || null,
+      profile: handle,
+      handle,
+      picture,
       appId: data.appId || null,
       userId,
     });
@@ -344,6 +360,17 @@ export class IntegrationService {
 
   getIntegrationsList(org: string, filter?: ChannelFilter) {
     return this._integrationRepository.getIntegrationsList(org, filter);
+  }
+
+  async getListedIntegrationOrThrow(org: string, id: string) {
+    const integration = await this._integrationRepository.getListedIntegration(
+      org,
+      id
+    );
+    if (!integration) {
+      throw new NotFoundException('Kanal nicht gefunden');
+    }
+    return integration;
   }
 
   getIntegrationById(org: string, id: string) {
