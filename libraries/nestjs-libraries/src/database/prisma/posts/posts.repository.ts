@@ -61,7 +61,12 @@ export class PostsRepository {
     return formats.map((format) => format.id);
   }
 
-  getPosts(orgId: string, query: GetPostsDto, filter?: ChannelFilter) {
+  getPosts(
+    orgId: string,
+    query: GetPostsDto,
+    filter?: ChannelFilter,
+    withImage = false
+  ) {
     return this._post.model.post.findMany({
       where: {
         organizationId: orgId,
@@ -84,6 +89,7 @@ export class PostsRepository {
         creationMethod: true,
         manual: true,
         settings: true,
+        image: withImage,
         tags: activeTags,
         integration: { select: listIntegrationSelect },
       },

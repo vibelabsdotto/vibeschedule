@@ -71,10 +71,11 @@ vibeschedule auth:check
 | `upload <datei-oder-url>` | In die Mediathek hochladen, gibt `path` (öffentliche URL) zurück |
 | `media:list [-s <suche>] [-p <seite>]` | Mediathek, neueste zuerst |
 | `posts:create ...` | Post anlegen, siehe unten |
-| `posts:list [--start <iso>] [--end <iso>] [--app <id>] [--user <nutzer-id>] [--no-clippers]` | Posts im Zeitraum, Standard 30 Tage zurück bis 30 Tage voraus |
+| `posts:list [--start <iso>] [--end <iso>] [--app <id>] [--user <nutzer-id>] [--no-clippers] [--media]` | Posts im Zeitraum, Standard 30 Tage zurück bis 30 Tage voraus. `--media` gibt pro Post `media` mit den Medien-URLs in Reihenfolge mit (Slides bzw. Video) |
 | `posts:delete <post-id>` | Post mit allen Kanälen seiner Gruppe löschen |
 | `posts:delete-group <gruppe>` | Alle Posts einer Gruppe löschen |
 | `posts:posted <post-id> [--url <link>] [--undo]` | Manuellen Post als gepostet markieren, nachdem ihn jemand von Hand veröffentlicht hat (z. B. auf einem Cloud-Phone), wie „Gepostet“ unter „Manuell posten“. `--url` ist der Link des Posts (verknüpft bei TikTok die Zahlen), `--undo` macht ihn wieder offen |
+| `posts:media <kanal-id> <post> <medien…>` | Slides eines veröffentlichten Posts ins Medienarchiv laden, z. B. eines von Hand oder in einem anderen Tool geposteten TikTok-Fotoposts (der Feed hat davon nur das Cover). `<post>` wie bei `posts:set-format` (Link, Plattform-ID, Post-for-Me-ID, letzte 365 Tage). `<medien…>` sind JPEG, PNG oder WebP als Dateien oder URLs, höchstens 35, je bis 10 MB. Dateien gehen nach Namen (`…_2` vor `…_10`, ein Shell-Glob passt also), eine Liste mit URLs bleibt in der angegebenen Reihenfolge; URLs lädt die CLI selbst. Ersetzt die bisherigen Slides des Posts; dieselbe Datei noch einmal legt keine zweite Kopie an |
 | `posts:find-slot <kanal-id>` | Nächster freier Zeitslot des Kanals |
 | `formats:list` | Formate mit ID, Beschreibung und den Kanälen, auf denen sie laufen (`status` ACTIVE, TESTING oder PAUSED) |
 | `formats:overview [--app <id>] [--user <nutzer-id>] [--no-clippers] [-d <tage>]` | Pro Kanal seine Formate mit Posts, Aufrufen und Likes im Zeitraum (Standard 30 Tage), dazu `feed.withoutFormat`: veröffentlichte Posts ohne Format. `--app none` zeigt Kanäle ohne App |
@@ -89,7 +90,7 @@ vibeschedule auth:check
 | `inspiration:update <id> [-f <format>] [-s open\|done\|skipped] [--app <app>] [-n <notiz>]` | Link dem Format zuordnen, das daraus wurde (ein offener Link ist damit erledigt), verwerfen (`-s skipped`), App oder Notiz ändern. `none` entfernt Format bzw. App, `-n ""` die Notiz |
 | `inspiration:delete <id>` | Gespeicherten Link löschen |
 | `analytics:overview [-d <tage>] [--app <id>] [--user <nutzer-id>] [--no-clippers] [--fresh]` | Alle Kanäle: Summen des Zeitraums (Standard 7 Tage, höchstens 90), Vergleich zum gleich langen Zeitraum davor (`change` in Prozent), Tagesverlauf und `summary` über alle Kanäle. `--app none` zeigt Kanäle ohne App |
-| `analytics:account <kanal-id> [-d <tage>] [--fresh]` | Ein Kanal: Kennzahlen mit Vergleich, `series` pro Tag und alle Posts des Zeitraums mit Metriken, Link, Vorschaubild und zugehörigem vibeschedule-Post samt Format |
+| `analytics:account <kanal-id> [-d <tage>] [--fresh] [--media]` | Ein Kanal: Kennzahlen mit Vergleich, `series` pro Tag und alle Posts des Zeitraums mit Metriken, Link, Vorschaubild und zugehörigem vibeschedule-Post samt Format. `--media` gibt pro Post `media` aus dem Medienarchiv mit (siehe unten), `null` solange nichts archiviert ist |
 | `analytics:channel <kanal-id> [-d <tage>]` | Statistiken eines Kanals, Standard 7 Tage |
 | `analytics:post <post-id>` | Statistiken eines veröffentlichten Posts |
 
@@ -114,6 +115,31 @@ Analytics-Zahlen sind die aktuellen Gesamtwerte der Posts, die im Zeitraum verö
 | `-j, --json` | Kompletten Request aus einer Datei senden, z. B. für eigene Texte oder Einstellungen je Kanal |
 
 `--date` ist Pflicht, außer bei `--type now`. Im JSON-Request (`--json`) steht das Format als `formatId` (ID, nicht Name) und `"manual": true` am einzelnen Eintrag von `posts[]`. Entwürfe bleiben in vibeschedule und gehen erst beim Einplanen an die Plattform. Manuelle Posts gehen nie an die Plattform; ein Kanal, der in vibeschedule auf „Nur manuell“ steht, macht jeden Post manuell, auch ohne `--manual`.
+
+## Medienarchiv
+
+vibeschedule behält die Medien jedes veröffentlichten Posts auf R2, weil die CDN-Links der Plattformen ablaufen (TikTok nach etwa zehn Tagen). Bei jedem Feed-Abruf (Analytics, Formate, manuelle Posts) kommt dazu, was neu ist: die Medien des vibeschedule-Posts, aus dem der Post kam, und eine Kopie des Covers aus dem Feed. Von einem TikTok-Fotopost, der nicht aus vibeschedule kam, liefert der Feed nur das Cover; die übrigen Slides kommen per `posts:media`.
+
+`analytics:account <kanal-id> --media` zeigt pro Post:
+
+```json
+"media": {
+  "files": ["https://vibeschedule-media.vibelabs.to/archive/tiktok/7701653959865355552/b70e….jpg", "…"],
+  "source": "UPLOAD",
+  "cover": "https://vibeschedule-media.vibelabs.to/archive/tiktok/7701653959865355552/c1a5….webp",
+  "kind": "PHOTO"
+}
+```
+
+- `files`: Slides in Reihenfolge, bei einem Video das Video. Leer, solange nur das Cover bekannt ist.
+- `source`: `POST` (Medien des vibeschedule-Posts), `UPLOAD` (per `posts:media`), `null` (nur Cover). Ein Upload ersetzt alles, der vibeschedule-Post füllt nur einen Post ohne Dateien.
+- `kind`: `PHOTO` oder `VIDEO`, bei TikTok am Cover erkannt, sonst an den Dateien des vibeschedule-Posts; `null` wenn unbekannt. `kind: "PHOTO"` mit leerem `files` heißt: Slides fehlen noch.
+
+Slides eines Fotoposts nachreichen:
+
+```sh
+vibeschedule posts:media <kanal-id> 7701653959865355552 slides/7701653959865355552_*.jpg
+```
 
 ## Beispiele
 

@@ -9,9 +9,10 @@ import {
   Put,
   Query,
   UploadedFile,
+  UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@vibeschedule/nestjs-libraries/user/org.from.request';
 import { IntegrationService } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/integration.service';
@@ -50,6 +51,12 @@ import {
 } from '@vibeschedule/helpers/channels/pending.channel';
 import { OfflineChannelDto } from '@vibeschedule/nestjs-libraries/dtos/integrations/offline.channel.dto';
 import { OfflineFeedDto } from '@vibeschedule/nestjs-libraries/dtos/integrations/offline.feed.dto';
+import { FeedMediaDto } from '@vibeschedule/nestjs-libraries/dtos/integrations/feed.media.dto';
+import {
+  MAX_MEDIA_FILE_SIZE,
+  MAX_MEDIA_FILES,
+} from '@vibeschedule/nestjs-libraries/database/prisma/integrations/feed.media.service';
+import { postImageUrls } from '@vibeschedule/helpers/posts/post.media';
 
 @Controller('/public/v1')
 export class PublicIntegrationsController {
@@ -164,6 +171,29 @@ export class PublicIntegrationsController {
     );
     await this._manualPostsService.linkPending(org.id, id);
     return saved;
+  }
+
+  // The slides (or other images) of a published post for the media archive,
+  // in order, e.g. read in a browser: the feed has only the cover of a
+  // TikTok photo post. Multipart: `post` (link or id) and `files`.
+  @Put('/integrations/:id/posts/media')
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_MEDIA_FILES, {
+      limits: { fileSize: MAX_MEDIA_FILE_SIZE },
+    })
+  )
+  uploadPostMedia(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: FeedMediaDto,
+    @UploadedFiles() files: Express.Multer.File[] = []
+  ) {
+    return this._integrationService.uploadFeedMedia(
+      org.id,
+      id,
+      body.post,
+      files
+    );
   }
 
   @Put('/integrations/:id/app')
@@ -284,17 +314,26 @@ export class PublicIntegrationsController {
     return this._mediaService.getMedia(org.id, query.page, query.search);
   }
 
+  // `media=1` adds the media URLs of each post in order
   @Get('/posts')
   async getPosts(
     @GetOrgFromRequest() org: Organization,
     @Query() query: GetPostsDto
   ) {
+    const withMedia = query.media === '1';
+    const posts = await this._postsService.getPosts(
+      org.id,
+      query,
+      channelFilter(query),
+      withMedia
+    );
     return {
-      posts: await this._postsService.getPosts(
-        org.id,
-        query,
-        channelFilter(query)
-      ),
+      posts: withMedia
+        ? posts.map(({ image, ...post }) => ({
+            ...post,
+            media: postImageUrls(image),
+          }))
+        : posts,
     };
   }
 
@@ -380,13 +419,15 @@ export class PublicIntegrationsController {
     @GetOrgFromRequest() org: Organization,
     @Param('integration') integration: string,
     @Query('days') days: string,
-    @Query('fresh') fresh?: string
+    @Query('fresh') fresh?: string,
+    @Query('media') media?: string
   ) {
     return this._integrationService.accountAnalytics(
       org.id,
       integration,
       analyticsDays(days),
-      fresh === '1'
+      fresh === '1',
+      media === '1'
     );
   }
 

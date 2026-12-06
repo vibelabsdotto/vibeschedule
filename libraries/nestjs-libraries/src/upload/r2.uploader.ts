@@ -55,6 +55,12 @@ const normalizeExtension = (filename: string) => {
 
 export const publicUrl = (key: string) => `${CLOUDFLARE_BUCKET_URL}/${key}`;
 
+/** the real type of a file by its first bytes, undefined when unknown */
+export const detectFileType = (
+  body: Buffer
+): Promise<{ mime: string; ext: string } | undefined> =>
+  fileTypeFromBuffer(body);
+
 // Streams into the bucket without buffering the whole body; the caller has
 // already sniffed the real type from the first bytes
 export async function uploadStream(

@@ -15,7 +15,6 @@ import {
   FormatDto,
   IntegrationFormatDto,
 } from '@vibeschedule/nestjs-libraries/dtos/formats/format.dto';
-import { findFeedPost } from '@vibeschedule/helpers/formats/feed.post.ref';
 import {
   getPfmPlatform,
   PfmPlatform,
@@ -36,8 +35,6 @@ export interface FormatStats {
 }
 
 const FEED_CONCURRENCY = 3;
-// how far back a published post can be found to give it a format
-const FEED_LOOKUP_DAYS = 365;
 const VIEW_LABELS = ['Aufrufe', 'Impressionen'];
 const LIKE_LABELS = ['Likes', 'Reaktionen'];
 
@@ -157,18 +154,11 @@ export class FormatsService {
     if (formatId && !format) {
       throw new NotFoundException('Format nicht gefunden');
     }
-    const feed = await this._integrationService.feedPosts(
+    const item = await this._integrationService.findPublished(
       channel.internalId,
-      dayjs.utc().subtract(FEED_LOOKUP_DAYS, 'day').startOf('day'),
-      true
+      body.post
     );
-    const item = findFeedPost(feed, body.post);
-    if (!item?.platform_post_id) {
-      throw new NotFoundException(
-        'Post nicht im Feed dieses Kanals gefunden (Link oder ID prüfen)'
-      );
-    }
-    const platformPostId = item.platform_post_id;
+    const platformPostId = item.platform_post_id!;
     const own = await this._formatsRepository.ownPost(
       orgId,
       channel.id,
