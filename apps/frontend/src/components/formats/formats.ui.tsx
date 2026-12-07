@@ -3,12 +3,6 @@
 import { useT } from '@vibeschedule/react/translation/get.transation.service.client';
 import { cn } from '@vibeschedule/frontend/lib/utils';
 import { Badge } from '@vibeschedule/frontend/components/ui/badge';
-import {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-  AvatarImage,
-} from '@vibeschedule/frontend/components/ui/avatar';
 import { FormatStatus } from '@vibeschedule/frontend/components/formats/formats.data';
 
 export const statusLabelKey: Record<FormatStatus, string> = {
@@ -51,30 +45,6 @@ export const StatusBadge = ({
     </Badge>
   );
 };
-
-export const ChannelAvatar = ({
-  name,
-  picture,
-  identifier,
-  className,
-}: {
-  name: string;
-  picture: string | null;
-  identifier: string;
-  className?: string;
-}) => (
-  <Avatar className={className}>
-    {picture ? <AvatarImage src={picture} alt="" /> : null}
-    <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
-    <AvatarBadge className="bg-background p-px">
-      <img
-        src={`/icons/platforms/${identifier}.png`}
-        alt=""
-        className="size-full rounded-full"
-      />
-    </AvatarBadge>
-  </Avatar>
-);
 
 const oneDecimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat('de-DE');

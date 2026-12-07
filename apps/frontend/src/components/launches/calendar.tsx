@@ -50,8 +50,17 @@ import {
   newDayjs,
 } from '@vibeschedule/frontend/components/layout/set.timezone';
 import { RenderAnalytics } from '@vibeschedule/frontend/components/platform-analytics/render.analytics';
-import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
+import {
+  ChannelAvatar,
+  ChannelLink,
+} from '@vibeschedule/frontend/components/launches/channel.avatar';
 import { ManualBadge } from '@vibeschedule/frontend/components/launches/manual.badge';
+import {
+  lightboxMedia,
+  MediaLightbox,
+  MediaZoomButton,
+} from '@vibeschedule/frontend/components/media/media.lightbox';
+import { isVideoUrl } from '@vibeschedule/helpers/posts/post.media';
 import {
   editorModalOptions,
   useCreatePost,
@@ -263,6 +272,7 @@ const PostPreview: FC<{ post: CalendarPost; onEdit: () => void }> = ({
   );
   const first = data?.posts?.[0];
   const media: { path: string }[] = first?.image || [];
+  const [shown, setShown] = useState<number | null>(null);
   const text = first
     ? stripHtmlValidation('normal', first.content || '', false, true, false)
     : '';
@@ -276,9 +286,17 @@ const PostPreview: FC<{ post: CalendarPost; onEdit: () => void }> = ({
           picture={post.integration.picture}
           identifier={post.integration.providerIdentifier}
           name={post.integration.name}
+          handle={post.integration.handle}
         />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{post.integration.name}</div>
+          <ChannelLink
+            identifier={post.integration.providerIdentifier}
+            handle={post.integration.handle}
+            text
+            className="block truncate font-medium"
+          >
+            {post.integration.name}
+          </ChannelLink>
           <div className="text-sm text-muted-foreground">
             {date.format('dddd, D. MMMM YYYY · HH:mm')}
           </div>
@@ -309,26 +327,40 @@ const PostPreview: FC<{ post: CalendarPost; onEdit: () => void }> = ({
           </p>
           {!!media.length && (
             <div className="grid grid-cols-3 gap-2">
-              {media.map((m) =>
-                /\.(mp4|mov|webm)(\?|$)/i.test(m.path) ? (
-                  <video
-                    key={m.path}
-                    src={m.path}
-                    muted
-                    controls
-                    className="aspect-[9/16] w-full rounded-lg border bg-muted object-cover"
-                  />
-                ) : (
-                  <img
-                    key={m.path}
-                    src={m.path}
-                    alt=""
-                    className="aspect-square w-full rounded-lg border bg-muted object-cover"
-                  />
-                )
-              )}
+              {media.map((m, i) => (
+                <MediaZoomButton
+                  key={`${i}-${m.path}`}
+                  onClick={() => setShown(i)}
+                  label={t('lightbox_show_slide', { number: i + 1 })}
+                  className={cn(
+                    'w-full rounded-lg border bg-muted',
+                    isVideoUrl(m.path) ? 'aspect-[9/16]' : 'aspect-square'
+                  )}
+                >
+                  {isVideoUrl(m.path) ? (
+                    <video
+                      src={m.path}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={m.path}
+                      alt=""
+                      className="size-full object-cover"
+                    />
+                  )}
+                </MediaZoomButton>
+              ))}
             </div>
           )}
+          <MediaLightbox
+            media={lightboxMedia(media)}
+            index={shown}
+            onClose={() => setShown(null)}
+          />
         </>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -469,10 +501,10 @@ const PostChip: FC<{
         <ChannelAvatar
           size="xs"
           picture={post.integration.picture}
-          identifier={
-            variant === 'day' ? post.integration.providerIdentifier : null
-          }
+          identifier={post.integration.providerIdentifier}
+          badge={variant === 'day'}
           name={post.integration.name}
+          handle={post.integration.handle}
         />
         <span
           className={cn(
@@ -951,6 +983,7 @@ const PostRow: FC<{ post: CalendarPost }> = ({ post }) => {
         picture={post.integration.picture}
         identifier={post.integration.providerIdentifier}
         name={post.integration.name}
+        handle={post.integration.handle}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-3">
         <div className="min-w-0 flex-1">

@@ -20,6 +20,7 @@ const listIntegrationSelect = {
   providerIdentifier: true,
   name: true,
   picture: true,
+  handle: true,
 } as const;
 
 const activeTags = {

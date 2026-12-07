@@ -676,6 +676,13 @@ export class IntegrationService {
     };
   }
 
+  // The archived slides or video of a published post, for the lightbox of
+  // the analytics post list
+  async feedPostMedia(org: string, id: string, platformPostId: string) {
+    const channel = await this.getIntegrationOrThrow(org, id);
+    return this._feedMedia.forPost(channel.id, platformPostId);
+  }
+
   // Daily totals of every metric the platform reports, from the PfM feed of
   // the posts published in the last `days` days
   async analytics(org: string, id: string, days: number) {
@@ -920,6 +927,7 @@ export class IntegrationService {
       name: string;
       customName: string | null;
       picture: string | null;
+      handle: string | null;
       providerIdentifier: string;
       disabled: boolean;
       app: { id: string; name: string } | null;
@@ -946,6 +954,7 @@ export class IntegrationService {
       id: integration.id,
       name: integration.customName || integration.name,
       picture: integration.picture || null,
+      handle: integration.handle,
       identifier: integration.providerIdentifier,
       disabled: integration.disabled,
       app: integration.app

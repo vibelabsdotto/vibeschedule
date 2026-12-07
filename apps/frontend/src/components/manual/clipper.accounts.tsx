@@ -29,6 +29,7 @@ interface ClipperChannel {
   name: string;
   picture: string;
   identifier: string;
+  handle: string | null;
   disabled: boolean;
   /** not connected yet, its posts are already planned */
   pending: boolean;
@@ -123,6 +124,7 @@ export const ClipperAccounts: FC = () => {
                   picture={channel.picture}
                   identifier={channel.identifier}
                   name={channel.name}
+                  handle={channel.handle}
                 />
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {channel.name}

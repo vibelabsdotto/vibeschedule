@@ -181,6 +181,7 @@ export const ClipperTasks: FC<{ generalOnly?: boolean }> = ({
                   picture={account.channel.picture}
                   identifier="tiktok"
                   name={account.channel.name}
+                  handle={account.channel.handle}
                 />
               )}
               <span className="truncate">

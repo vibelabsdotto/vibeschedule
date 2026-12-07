@@ -130,6 +130,19 @@ export class FeedMediaService {
     );
   }
 
+  /** what is archived of one post, null when nothing is yet */
+  async forPost(
+    channelId: string,
+    platformPostId: string
+  ): Promise<FeedMedia | null> {
+    const [row] = await this._repository.feedMediaFor(channelId, [
+      platformPostId,
+    ]);
+    if (!row) return null;
+    const { platformPostId: _, ...media } = row;
+    return media;
+  }
+
   /** slides (or other images) of a post, in order; they replace its files */
   async upload(
     channel: FeedMediaChannel,

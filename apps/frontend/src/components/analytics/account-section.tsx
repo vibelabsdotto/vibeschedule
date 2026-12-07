@@ -25,10 +25,10 @@ import {
   ToggleGroupItem,
 } from '@vibeschedule/frontend/components/ui/toggle-group';
 import {
-  ChannelAvatar,
   DeltaBadge,
   KpiCard,
 } from '@vibeschedule/frontend/components/analytics/bits';
+import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
 import {
   DailyAreaChart,
   PostsBarChart,
@@ -119,6 +119,7 @@ export function AccountSection({
             name={data.channel.name}
             picture={data.channel.picture}
             identifier={data.channel.identifier}
+            handle={data.channel.handle}
             size="lg"
           />
           <div className="flex min-w-0 flex-col">
@@ -276,7 +277,12 @@ export function AccountSection({
             </Card>
           </div>
 
-          <PostsCard posts={data.posts} metrics={metrics} primary={primary} />
+          <PostsCard
+            channelId={data.channel.id}
+            posts={data.posts}
+            metrics={metrics}
+            primary={primary}
+          />
         </>
       )}
     </div>

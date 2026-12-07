@@ -72,6 +72,7 @@ const ChannelHeading: FC<{ integration: Integrations }> = ({ integration }) => (
       picture={integration.picture}
       identifier={integration.identifier}
       name={integration.name}
+      handle={integration.handle}
       size="sm"
     />
     <span className="truncate text-sm font-medium">{integration.name}</span>
@@ -170,6 +171,7 @@ const PreviewCard: FC = () => {
                   picture={integration.picture}
                   identifier={integration.identifier}
                   name={integration.name}
+                  link={false}
                   size="xs"
                 />
               </button>

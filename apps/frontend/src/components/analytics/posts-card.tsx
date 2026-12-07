@@ -39,6 +39,8 @@ import {
   buttonVariants,
 } from '@vibeschedule/frontend/components/ui/button';
 import { PostThumb } from '@vibeschedule/frontend/components/analytics/bits';
+import { FeedPostLightbox } from '@vibeschedule/frontend/components/analytics/post.lightbox';
+import { MediaZoomButton } from '@vibeschedule/frontend/components/media/media.lightbox';
 import {
   formatCount,
   formatDateTime,
@@ -53,10 +55,12 @@ const postTitle = (post: AnalyticsPost, fallback: string) =>
   post.caption.replace(/#\S+/g, '').replace(/\s+/g, ' ').trim() || fallback;
 
 export function PostsCard({
+  channelId,
   posts,
   metrics,
   primary,
 }: {
+  channelId: string;
   posts: AnalyticsPost[];
   metrics: AnalyticsMetric[];
   primary: string | null;
@@ -64,6 +68,7 @@ export function PostsCard({
   const t = useT();
   const [sort, setSort] = useState<string>(primary || 'date');
   const [limit, setLimit] = useState(PAGE);
+  const [zoomed, setZoomed] = useState<AnalyticsPost | null>(null);
 
   const sorts = [
     ...(primary
@@ -144,15 +149,24 @@ export function PostsCard({
             {/* narrow: list */}
             <ul className="flex flex-col divide-y rounded-lg border @3xl:hidden">
               {shown.map((post, i) => (
-                <li key={post.id}>
+                <li
+                  key={post.id}
+                  className="flex items-start gap-3 p-2.5 hover:bg-muted/50"
+                >
+                  <span className="w-5 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">
+                    {i + 1}
+                  </span>
+                  <MediaZoomButton
+                    onClick={() => setZoomed(post)}
+                    label={t('lightbox_show_post')}
+                    className="shrink-0 rounded-md"
+                  >
+                    <PostThumb src={post.thumbnail} className="w-12" />
+                  </MediaZoomButton>
                   <PostLink
                     post={post}
-                    className="flex w-full items-start gap-3 p-2.5 hover:bg-muted/50"
+                    className="flex min-w-0 flex-1 items-start gap-3"
                   >
-                    <span className="w-5 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">
-                      {i + 1}
-                    </span>
-                    <PostThumb src={post.thumbnail} className="w-12" />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="line-clamp-2 text-sm leading-snug font-medium">
                         {postTitle(post, noCaption)}
@@ -216,22 +230,30 @@ export function PostsCard({
                         {i + 1}
                       </TableCell>
                       <TableCell className="w-[40%] max-w-0">
-                        <PostLink
-                          post={post}
-                          className="flex min-w-0 items-center gap-3 rounded-sm"
-                        >
-                          <PostThumb src={post.thumbnail} className="w-9" />
-                          <span className="flex min-w-0 flex-col gap-0.5">
-                            <span className="truncate font-medium">
-                              {postTitle(post, noCaption)}
-                            </span>
-                            {post.format ? (
-                              <span className="truncate text-xs text-muted-foreground">
-                                {post.format.name}
+                        <div className="flex min-w-0 items-center gap-3">
+                          <MediaZoomButton
+                            onClick={() => setZoomed(post)}
+                            label={t('lightbox_show_post')}
+                            className="shrink-0 rounded-md"
+                          >
+                            <PostThumb src={post.thumbnail} className="w-9" />
+                          </MediaZoomButton>
+                          <PostLink
+                            post={post}
+                            className="flex min-w-0 flex-1 items-center gap-3 rounded-sm"
+                          >
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <span className="truncate font-medium">
+                                {postTitle(post, noCaption)}
                               </span>
-                            ) : null}
-                          </span>
-                        </PostLink>
+                              {post.format ? (
+                                <span className="truncate text-xs text-muted-foreground">
+                                  {post.format.name}
+                                </span>
+                              ) : null}
+                            </span>
+                          </PostLink>
+                        </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">
                         {formatDateTime(post.postedAt)}
@@ -273,6 +295,12 @@ export function PostsCard({
                 </TableBody>
               </Table>
             </div>
+
+            <FeedPostLightbox
+              channelId={channelId}
+              post={zoomed}
+              onClose={() => setZoomed(null)}
+            />
 
             {sorted.length > limit ? (
               <Button

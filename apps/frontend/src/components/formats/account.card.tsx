@@ -45,8 +45,8 @@ import {
   OverviewChannel,
   OverviewFormat,
 } from '@vibeschedule/frontend/components/formats/formats.data';
+import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
 import {
-  ChannelAvatar,
   formatCompact,
   formatLongDate,
   formatShortDate,
@@ -158,7 +158,8 @@ export const AccountCard = ({
             name={channel.name}
             picture={channel.picture}
             identifier={channel.identifier}
-            className="size-10"
+            handle={channel.handle}
+            size="lg"
           />
           <div className="flex min-w-0 flex-col gap-0.5">
             <CardTitle className="flex min-w-0 items-center gap-2">

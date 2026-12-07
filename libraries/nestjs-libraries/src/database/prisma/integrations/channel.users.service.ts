@@ -77,6 +77,7 @@ export class ChannelUsersService {
         id: c.id,
         name: c.customName || c.name,
         picture: c.picture,
+        handle: c.handle,
         identifier: c.providerIdentifier,
         disabled: c.disabled,
         // an onboarding account that is not connected yet

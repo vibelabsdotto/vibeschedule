@@ -1,6 +1,7 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, useState } from 'react';
+import { Maximize2Icon } from 'lucide-react';
 import { useIntegration } from '@vibeschedule/frontend/components/launches/helpers/use.integration';
 import { textSlicer } from '@vibeschedule/helpers/utils/count.length';
 import { stripHtmlValidation } from '@vibeschedule/helpers/utils/strip.html.validation';
@@ -12,6 +13,11 @@ import {
   AvatarFallback,
   AvatarImage,
 } from '@vibeschedule/frontend/components/ui/avatar';
+import { Badge } from '@vibeschedule/frontend/components/ui/badge';
+import {
+  lightboxMedia,
+  MediaLightbox,
+} from '@vibeschedule/frontend/components/media/media.lightbox';
 
 // the post text as preview html, the part over the channel limit is marked
 export const usePreviewHtml = (maximumCharacters?: number) => {
@@ -59,17 +65,45 @@ export const PreviewAvatar: FC<{ className?: string }> = ({ className }) => {
   );
 };
 
+// the first slide; a click shows every slide large
 export const PreviewMedia: FC<{ className?: string }> = ({ className }) => {
+  const t = useT();
   const { value } = useIntegration();
-  const media = value[0]?.image?.[0];
+  const [shown, setShown] = useState<number | null>(null);
+  const images = value[0]?.image || [];
+  const media = images[0];
   if (!media) {
     return null;
   }
 
   return (
-    <div className={cn('flex overflow-hidden bg-muted', className)}>
-      <VideoOrImage autoplay={true} src={media.path} />
-    </div>
+    <>
+      <button
+        type="button"
+        onClick={() => setShown(0)}
+        aria-label={t('lightbox_show_all', { count: images.length })}
+        className={cn(
+          'group/zoom relative flex cursor-zoom-in overflow-hidden bg-muted text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+          className
+        )}
+      >
+        <VideoOrImage autoplay={true} src={media.path} />
+        <Badge
+          variant="secondary"
+          className="absolute start-2 top-2 bg-background/80 text-foreground shadow-sm backdrop-blur transition-opacity group-hover/zoom:opacity-100 md:opacity-0"
+        >
+          <Maximize2Icon data-icon="inline-start" />
+          {images.length > 1
+            ? t('lightbox_show_all', { count: images.length })
+            : t('lightbox_show_large')}
+        </Badge>
+      </button>
+      <MediaLightbox
+        media={lightboxMedia(images)}
+        index={shown}
+        onClose={() => setShown(null)}
+      />
+    </>
   );
 };
 

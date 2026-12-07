@@ -45,6 +45,7 @@ const ChannelChip: FC<{
       picture={integration.picture}
       identifier={integration.identifier}
       name={integration.name}
+      link={false}
       size="md"
     />
     <span className="flex min-w-0 flex-1 flex-col">

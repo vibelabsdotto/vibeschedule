@@ -31,6 +31,9 @@ const NO_MEDIA: FeedMedia = {
 
 const VIDEO_FILE = /\.(mp4|mov|m4v|webm)(\?|#|$)/i;
 
+/** a video by its file name, anything else counts as an image */
+export const isVideoUrl = (url: string) => VIDEO_FILE.test(url);
+
 /**
  * Photo or video by the cover the feed reports. TikTok names the covers of
  * photo mode posts so (tplv-photomode-image-cover), a video's cover never.
@@ -48,7 +51,7 @@ export const feedMediaKind = (
 export const filesKind = (files: string[]): FeedMediaKind | null =>
   !files.length
     ? null
-    : files.some((f) => VIDEO_FILE.test(f))
+    : files.some(isVideoUrl)
     ? 'VIDEO'
     : 'PHOTO';
 
@@ -64,6 +67,19 @@ export const postImageUrls = (image: string | null | undefined): string[] => {
   } catch {
     return [];
   }
+};
+
+/**
+ * What there is to look at of a published post: its archived slides or
+ * video, else the cover (archived, else the feed's, which may have expired).
+ */
+export const feedMediaUrls = (
+  media: FeedMedia | null | undefined,
+  thumbnail?: string | null
+): string[] => {
+  if (media?.files.length) return media.files;
+  const cover = media?.cover || thumbnail;
+  return cover ? [cover] : [];
 };
 
 const keyPart = (value: string) => value.trim().replace(/[^\w-]/g, '_');

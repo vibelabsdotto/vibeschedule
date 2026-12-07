@@ -74,6 +74,7 @@ const ChannelChecklist: FC = () => {
             picture={channel.picture}
             identifier={channel.identifier}
             name={channel.name}
+            link={false}
             disabled={channel.disabled}
           />
           <span className="min-w-0 flex-1 truncate">{channel.name}</span>

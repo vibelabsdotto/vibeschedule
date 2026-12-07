@@ -28,7 +28,7 @@ import {
   ToggleGroupItem,
 } from '@vibeschedule/frontend/components/ui/toggle-group';
 import { Spinner } from '@vibeschedule/frontend/components/ui/spinner';
-import { ChannelAvatar } from '@vibeschedule/frontend/components/analytics/bits';
+import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
 import {
   PERIODS,
   useAccount,
@@ -128,6 +128,7 @@ export function AnalyticsView() {
                         name={c.name}
                         picture={c.picture}
                         identifier={c.identifier}
+                        link={false}
                         size="sm"
                       />
                       <span className="truncate">{c.name}</span>
