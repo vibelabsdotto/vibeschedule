@@ -54,9 +54,27 @@ export async function request(
 
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(`API-Fehler ${response.status}: ${text.trim()}`);
+    throw apiError(response.status, text, response.headers.get('retry-after'));
   }
   return text ? JSON.parse(text) : null;
+}
+
+// In the public API only creating posts is throttled, Retry-After says in
+// seconds when the next one goes through
+export function apiError(
+  status: number,
+  text: string,
+  retryAfter: string | null
+) {
+  if (status !== 429) {
+    return new Error(`API-Fehler ${status}: ${text.trim()}`);
+  }
+  const minutes = Math.ceil(Number(retryAfter) / 60);
+  return new Error(
+    `API-Fehler 429: Stundenlimit für neue Posts erreicht.${
+      minutes > 0 ? ` Wieder möglich in ${minutes} Min.` : ''
+    }`
+  );
 }
 
 const fileBlob = (file: string) =>
