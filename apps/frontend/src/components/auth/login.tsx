@@ -46,7 +46,11 @@ export function Login() {
       body: JSON.stringify({ ...data, provider: 'LOCAL' }),
     });
     if (login.status >= 400) {
-      setFailed((await login.text().catch(() => '')) || t('login_failed'));
+      setFailed(
+        login.status === 429
+          ? t('login_too_many')
+          : (await login.text().catch(() => '')) || t('login_failed')
+      );
       setLoading(false);
     }
   };

@@ -217,6 +217,7 @@
   "list": "Liste",
   "loading": "Lädt …",
   "login_failed": "E-Mail oder Passwort ist falsch.",
+  "login_too_many": "Zu viele Anmeldeversuche. Versuch es in einer Stunde noch mal.",
   "logout": "Abmelden",
   "media": "Medien",
   "media_library": "Medienbibliothek",

@@ -31,6 +31,9 @@ try {
         `--tsconfig=${join(root, 'tsconfig.base.json')}`,
         `--outfile=${file}`,
         '--log-level=warning',
+        // optional Nest transports that @nestjs/core only loads when used
+        '--external:@nestjs/microservices',
+        '--external:@nestjs/websockets',
       ],
       { stdio: 'inherit' }
     );
