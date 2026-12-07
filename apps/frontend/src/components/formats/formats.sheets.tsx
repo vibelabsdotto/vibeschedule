@@ -59,10 +59,10 @@ import {
   useFormatsApi,
 } from '@vibeschedule/frontend/components/formats/formats.data';
 import {
-  ChannelAvatar,
   StatusBadge,
   statusLabelKey,
 } from '@vibeschedule/frontend/components/formats/formats.ui';
+import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
 
 const NEW_FORMAT = '__new';
 const NO_APP_VALUE = '__none';
@@ -269,7 +269,7 @@ export const FormatSheet = ({
                           name={channel!.name}
                           picture={channel!.picture}
                           identifier={channel!.identifier}
-                          className="size-6"
+                          handle={channel!.handle}
                         />
                         <span className="min-w-0 flex-1 truncate text-sm">
                           {channel!.name}
@@ -330,6 +330,7 @@ export interface AssignSheetState {
     id: string;
     name: string;
     picture: string | null;
+    handle: string | null;
     identifier: string;
   };
   /** set: edit the assignment of this format */
@@ -434,7 +435,8 @@ export const AssignSheet = ({
                   name={state.channel.name}
                   picture={state.channel.picture}
                   identifier={state.channel.identifier}
-                  className="size-5"
+                  handle={state.channel.handle}
+                  size="xs"
                 />
                 {state.channel.name}
               </SheetDescription>
@@ -737,7 +739,7 @@ export const AppsSheet = ({
                     name={channel.name}
                     picture={channel.picture}
                     identifier={channel.identifier}
-                    className="size-7"
+                    handle={channel.handle}
                   />
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {channel.name}

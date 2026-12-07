@@ -66,6 +66,7 @@ const channelRef = (channel: OverviewChannel) => ({
   id: channel.id,
   name: channel.name,
   picture: channel.picture,
+  handle: channel.handle,
   identifier: channel.identifier,
 });
 

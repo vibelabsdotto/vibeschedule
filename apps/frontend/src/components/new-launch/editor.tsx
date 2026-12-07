@@ -17,6 +17,7 @@ import { Fragment, Slice } from '@tiptap/pm/model';
 import { Placeholder } from '@tiptap/extensions';
 import {
   ImageIcon,
+  Maximize2Icon,
   SmileIcon,
   UploadIcon,
   XIcon,
@@ -34,6 +35,10 @@ import {
 import { useExistingData } from '@vibeschedule/frontend/components/launches/helpers/use.existing.data';
 import { MediaBox } from '@vibeschedule/frontend/components/media/media.component';
 import { useUppyUploader } from '@vibeschedule/frontend/components/media/new.uploader';
+import {
+  lightboxMedia,
+  MediaLightbox,
+} from '@vibeschedule/frontend/components/media/media.lightbox';
 import { useModals } from '@vibeschedule/frontend/components/layout/new-modal';
 import { BoldText } from '@vibeschedule/frontend/components/new-launch/bold.text';
 import { UText } from '@vibeschedule/frontend/components/new-launch/u.text';
@@ -255,10 +260,13 @@ const CharCounters: FC<{ text: string }> = ({ text }) => {
   );
 };
 
-const MediaThumb: FC<{ media: Media; onRemove: () => void }> = ({
-  media,
-  onRemove,
-}) => {
+// a click on the slide (or the expand button) shows it large, a drag sorts
+const MediaThumb: FC<{
+  media: Media;
+  number: number;
+  onOpen: () => void;
+  onRemove: () => void;
+}> = ({ media, number, onOpen, onRemove }) => {
   const t = useT();
   return (
     <div className="group relative size-20 shrink-0 cursor-grab overflow-hidden rounded-lg border bg-muted active:cursor-grabbing">
@@ -268,10 +276,27 @@ const MediaThumb: FC<{ media: Media; onRemove: () => void }> = ({
           muted
           className="size-full object-cover"
           preload="metadata"
+          onClick={onOpen}
         />
       ) : (
-        <img src={media.path} alt="" className="size-full object-cover" />
+        <img
+          src={media.path}
+          alt=""
+          className="size-full object-cover"
+          onClick={onOpen}
+        />
       )}
+      <Button
+        type="button"
+        size="icon-xs"
+        variant="secondary"
+        aria-label={t('lightbox_show_slide', { number })}
+        title={t('lightbox_show_slide', { number })}
+        onClick={onOpen}
+        className="absolute end-1 bottom-1 opacity-90 shadow-sm"
+      >
+        <Maximize2Icon />
+      </Button>
       <Button
         type="button"
         size="icon-xs"
@@ -302,6 +327,7 @@ const Editor: FC<{
   const [mode] = useCookie('mode', 'light');
   const [uploading, setUploading] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [shown, setShown] = useState<number | null>(null);
 
   const uppy = useUppyUploader({
     onUploadSuccess: appendMedia,
@@ -461,10 +487,17 @@ const Editor: FC<{
               <MediaThumb
                 key={item.id}
                 media={item}
+                number={index + 1}
+                onOpen={() => setShown(index)}
                 onRemove={() => setMedia(media.filter((_, i) => i !== index))}
               />
             ))}
           </ReactSortable>
+          <MediaLightbox
+            media={lightboxMedia(media)}
+            index={shown}
+            onClose={() => setShown(null)}
+          />
           {uploading && (
             <div className="flex size-20 shrink-0 items-center justify-center rounded-lg border border-dashed text-muted-foreground">
               <Spinner />

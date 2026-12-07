@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   archivePrefix,
   feedMediaKind,
+  feedMediaUrls,
   filesKind,
+  isVideoUrl,
   mergeFeedMedia,
   postImageUrls,
 } from './post.media.ts';
@@ -128,4 +130,27 @@ test('nothing known about a new post writes nothing', () => {
     mergeFeedMedia(null, { files: [], cover: null, kind: null }),
     null
   );
+});
+
+test('a video is told by its extension, query and hash do not matter', () => {
+  assert.equal(isVideoUrl('https://m/clip.mp4'), true);
+  assert.equal(isVideoUrl('https://m/clip.MOV?v=2'), true);
+  assert.equal(isVideoUrl('https://m/clip.webm#t=1'), true);
+  assert.equal(isVideoUrl('https://m/slide.jpg'), false);
+  assert.equal(isVideoUrl('https://m/mp4/slide.png'), false);
+});
+
+test('a published post shows its slides, else its cover, else the feed cover', () => {
+  const files = ['https://r2/archive/tiktok/1/a.jpg', 'https://r2/archive/tiktok/1/b.jpg'];
+  const cover = 'https://r2/archive/tiktok/1/cover.jpg';
+  assert.deepEqual(
+    feedMediaUrls({ files, source: 'UPLOAD', cover, kind: 'PHOTO' }, PHOTO_COVER),
+    files
+  );
+  assert.deepEqual(
+    feedMediaUrls({ files: [], source: null, cover, kind: 'PHOTO' }, PHOTO_COVER),
+    [cover]
+  );
+  assert.deepEqual(feedMediaUrls(null, PHOTO_COVER), [PHOTO_COVER]);
+  assert.deepEqual(feedMediaUrls(undefined, null), []);
 });

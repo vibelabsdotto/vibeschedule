@@ -142,6 +142,7 @@ export class FormatsRepository {
         name: true,
         customName: true,
         picture: true,
+        handle: true,
         profile: true,
         providerIdentifier: true,
         disabled: true,

@@ -107,6 +107,7 @@ export const AppAssignForm: FC<{
           picture={integration.picture}
           identifier={integration.identifier}
           name={integration.name}
+          handle={integration.handle}
         />
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">{integration.name}</div>

@@ -16,6 +16,8 @@ export interface AnalyticsChannel {
   id: string;
   name: string;
   picture: string | null;
+  // the @ on the platform, for the link to the channel's page
+  handle: string | null;
   identifier: string;
   disabled: boolean;
   app: { id: string; name: string } | null;

@@ -72,6 +72,7 @@ export const SelectCurrent: FC = () => {
               picture={integration.picture}
               identifier={integration.identifier}
               name={integration.name}
+              link={false}
               size="xs"
             />
             <span className="max-w-32 truncate">{integration.name}</span>

@@ -91,6 +91,7 @@ export class ClipperPayService {
         id: channel.id,
         name: channel.customName || channel.name,
         picture: channel.picture,
+        handle: channel.handle,
         identifier: channel.providerIdentifier,
         state: channel.deletedAt
           ? 'deleted'

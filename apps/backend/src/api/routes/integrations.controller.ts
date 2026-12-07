@@ -150,6 +150,18 @@ export class IntegrationsController {
     return this._integrationService.setHandle(org.id, id, body.handle);
   }
 
+  // the archived media of a published post (FeedPostMedia), null if none
+  @Get('/:id/posts/:postId/media')
+  async feedPostMedia(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Param('postId') postId: string
+  ) {
+    return {
+      media: await this._integrationService.feedPostMedia(org.id, id, postId),
+    };
+  }
+
   // nothing of a manual-only channel goes to PfM, people post it themselves
   @Put('/:id/manual-only')
   @UseGuards(AdminGuard)

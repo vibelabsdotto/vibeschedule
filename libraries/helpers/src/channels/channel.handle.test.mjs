@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  channelPage,
   channelUrl,
   handleFromFeed,
   handleFromPostUrl,
@@ -42,4 +43,15 @@ test('a channel links to its page on the platform once the handle is known', () 
   assert.equal(channelUrl('youtube', 'vibelabs'), 'https://www.youtube.com/@vibelabs');
   assert.equal(channelUrl('tiktok', null), null);
   assert.equal(channelUrl('x', 'vibe'), null);
+});
+
+test('the page of a channel names its platform, for the link label', () => {
+  assert.deepEqual(channelPage('tiktok_business', '@SJonss'), {
+    url: 'https://www.tiktok.com/@sjonss',
+    handle: 'sjonss',
+    site: 'TikTok',
+  });
+  assert.equal(channelPage('instagram', 'vibe.app')?.site, 'Instagram');
+  assert.equal(channelPage('instagram', null), null);
+  assert.equal(channelPage('linkedin', 'vibe'), null);
 });

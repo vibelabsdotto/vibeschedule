@@ -222,6 +222,7 @@ const ChannelPicker: FC<{
                     picture={channel.picture}
                     identifier={channel.identifier}
                     name={channel.name}
+                    link={false}
                     disabled={channel.disabled}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">

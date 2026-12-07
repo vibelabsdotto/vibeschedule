@@ -28,8 +28,8 @@ import {
   OverviewChannel,
   OverviewFormat,
 } from '@vibeschedule/frontend/components/formats/formats.data';
+import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
 import {
-  ChannelAvatar,
   formatCompact,
   Metric,
   StatusBadge,
@@ -94,17 +94,19 @@ export const FormatCard = ({
         {rows.length ? (
           <ul className="flex flex-col">
             {rows.map(({ channel, entry }) => (
-              <li key={channel.id} className="flex items-center gap-1">
+              <li key={channel.id} className="flex items-center gap-1 ps-2">
+                <ChannelAvatar
+                  name={channel.name}
+                  picture={channel.picture}
+                  identifier={channel.identifier}
+                  handle={channel.handle}
+                  size="md"
+                />
                 <button
                   type="button"
                   onClick={() => onEditAssignment(channel)}
                   className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <ChannelAvatar
-                    name={channel.name}
-                    picture={channel.picture}
-                    identifier={channel.identifier}
-                  />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-medium">
@@ -185,7 +187,8 @@ export const FormatCard = ({
                     name={channel.name}
                     picture={channel.picture}
                     identifier={channel.identifier}
-                    className="size-5"
+                    link={false}
+                    size="xs"
                   />
                   {channel.name}
                 </DropdownMenuItem>

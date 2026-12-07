@@ -65,6 +65,7 @@ export interface OverviewChannel {
   id: string;
   name: string;
   picture: string | null;
+  handle: string | null;
   profile: string | null;
   identifier: string;
   platform: string;
@@ -85,6 +86,7 @@ export interface Channel {
   id: string;
   name: string;
   picture: string;
+  handle: string | null;
   identifier: string;
   disabled: boolean;
   app: { id: string; name: string } | null;

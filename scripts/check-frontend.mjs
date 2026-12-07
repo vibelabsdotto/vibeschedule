@@ -26,6 +26,13 @@ const rules = [
       'Read /integrations/list, /apps and /user/team only through useChannelList/useAppList/useTeamList (or CHANNELS_KEY/APPS_KEY/TEAM_KEY) from @vibeschedule/frontend/lib/shared-data.',
   },
   {
+    // a channel picture links to the channel's page; copies of the avatar lose that
+    pattern: /(?:function|const)\s+ChannelAvatar\b/,
+    allow: /components\/launches\/channel\.avatar\.tsx$/,
+    message:
+      'Use ChannelAvatar (or ChannelLink) from @vibeschedule/frontend/components/launches/channel.avatar: it links to the channel on TikTok/Instagram/YouTube. Pass handle, or link={false} where a click already picks or filters.',
+  },
+  {
     pattern: /from\s+['"]@radix-ui\//,
     message: 'This project uses shadcn on Base UI (@base-ui/react), not Radix.',
   },

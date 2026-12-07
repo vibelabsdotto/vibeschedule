@@ -337,6 +337,7 @@ export class FormatsService {
           id: channel.id,
           name: channel.customName || channel.name,
           picture: channel.picture,
+          handle: channel.handle,
           profile: channel.profile,
           identifier: channel.providerIdentifier,
           platform: platform?.name || channel.providerIdentifier,

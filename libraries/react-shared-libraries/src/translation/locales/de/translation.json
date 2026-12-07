@@ -1013,5 +1013,17 @@
   "overview_payout_description": "Die Kontodaten, die {{name}} dir geschickt hat. Die IBAN wird geprüft.",
   "setup_mark_set_up": "Schon erstellt und aufgewärmt",
   "setup_mark_set_up_hint": "Wenn der Clipper den Account schon außerhalb der App erstellt und aufgewärmt hat. Er kann ihn dann heute verbinden.",
-  "setup_mark_set_up_done": "Account kann jetzt verbunden werden"
+  "setup_mark_set_up_done": "Account kann jetzt verbunden werden",
+  "channel_open_page": "@{{- handle}} auf {{site}} öffnen",
+  "lightbox_title": "Medien",
+  "lightbox_counter": "{{current}} / {{count}}",
+  "lightbox_slide": "Slide {{number}}",
+  "lightbox_previous": "Vorherige Slide",
+  "lightbox_next": "Nächste Slide",
+  "lightbox_open_file": "Datei in neuem Tab öffnen",
+  "lightbox_empty": "Von diesem Post ist kein Bild gespeichert.",
+  "lightbox_show_slide": "Slide {{number}} groß ansehen",
+  "lightbox_show_all": "Alle {{count}} Slides ansehen",
+  "lightbox_show_large": "Groß ansehen",
+  "lightbox_show_post": "Slides groß ansehen"
 }

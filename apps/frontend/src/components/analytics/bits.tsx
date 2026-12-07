@@ -7,11 +7,6 @@ import {
   TrendingDownIcon,
   TrendingUpIcon,
 } from 'lucide-react';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@vibeschedule/frontend/components/ui/avatar';
 import { Badge } from '@vibeschedule/frontend/components/ui/badge';
 import {
   Card,
@@ -106,34 +101,6 @@ export function KpiCard({
         </CardContent>
       ) : null}
     </Card>
-  );
-}
-
-export function ChannelAvatar({
-  name,
-  picture,
-  identifier,
-  size = 'default',
-  className,
-}: {
-  name: string;
-  picture: string | null;
-  identifier: string;
-  size?: 'default' | 'sm' | 'lg';
-  className?: string;
-}) {
-  return (
-    <span className={cn('relative inline-flex shrink-0', className)}>
-      <Avatar size={size}>
-        {picture ? <AvatarImage src={picture} alt="" /> : null}
-        <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
-      </Avatar>
-      <img
-        src={`/icons/platforms/${identifier}.png`}
-        alt={identifier}
-        className="absolute -right-1 -bottom-1 size-4 rounded-full ring-2 ring-background"
-      />
-    </span>
   );
 }
 

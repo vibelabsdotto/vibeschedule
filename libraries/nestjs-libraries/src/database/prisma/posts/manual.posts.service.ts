@@ -107,6 +107,7 @@ export class ManualPostsService {
         name: post.integration.name,
         picture: post.integration.picture,
         identifier: post.integration.providerIdentifier,
+        handle: post.integration.handle,
       },
     };
   }

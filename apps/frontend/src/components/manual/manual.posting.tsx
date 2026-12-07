@@ -13,6 +13,7 @@ import {
   DownloadIcon,
   ExternalLinkIcon,
   InboxIcon,
+  Maximize2Icon,
   SmartphoneIcon,
 } from 'lucide-react';
 import { useFetch } from '@vibeschedule/helpers/utils/custom.fetch';
@@ -27,7 +28,10 @@ import {
   PageBody,
   PageHeader,
 } from '@vibeschedule/frontend/components/layout/page-header';
-import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
+import {
+  ChannelAvatar,
+  ChannelLink,
+} from '@vibeschedule/frontend/components/launches/channel.avatar';
 import { Badge } from '@vibeschedule/frontend/components/ui/badge';
 import { Button } from '@vibeschedule/frontend/components/ui/button';
 import {
@@ -64,6 +68,10 @@ import {
   useManualMedia,
 } from '@vibeschedule/frontend/components/manual/use.manual.media';
 import { ClipperTasks } from '@vibeschedule/frontend/components/onboarding/clipper.tasks';
+import {
+  MediaLightbox,
+  MediaZoomButton,
+} from '@vibeschedule/frontend/components/media/media.lightbox';
 import { ClipperBriefs } from '@vibeschedule/frontend/components/onboarding/clipper.briefs';
 import {
   ClipperAccounts,
@@ -81,7 +89,13 @@ interface ManualPost {
   linked: boolean;
   caption: string;
   media: ManualMedia[];
-  channel: { id: string; name: string; picture: string; identifier: string };
+  channel: {
+    id: string;
+    name: string;
+    picture: string;
+    identifier: string;
+    handle: string | null;
+  };
 }
 
 interface Metric {
@@ -352,6 +366,7 @@ const ManualList: FC<{
                     picture={channel.picture}
                     identifier={channel.identifier}
                     name={channel.name}
+                    handle={channel.handle}
                   />
                   <span className="truncate">{channel.name}</span>
                   <span className="ms-auto text-sm font-normal text-muted-foreground tabular-nums">
@@ -459,6 +474,12 @@ const ManualPostView: FC<{
   const fetch = useFetch();
   const toaster = useToaster();
   const { loaded, ready, failed } = useManualMedia(post.id, post.media);
+  // the slides in their order, as far as they are loaded
+  const slides = useMemo(
+    () => [...loaded].sort((a, b) => a.index - b.index),
+    [loaded]
+  );
+  const [shown, setShown] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [link, setLink] = useState('');
@@ -566,10 +587,16 @@ const ManualPostView: FC<{
           picture={post.channel.picture}
           identifier={post.channel.identifier}
           name={post.channel.name}
+          handle={post.channel.handle}
         />
-        <span className="min-w-0 flex-1 truncate font-medium">
+        <ChannelLink
+          identifier={post.channel.identifier}
+          handle={post.channel.handle}
+          text
+          className="min-w-0 flex-1 truncate font-medium"
+        >
           {post.channel.name}
-        </span>
+        </ChannelLink>
         <WhenBadge post={post} />
       </div>
 
@@ -587,19 +614,37 @@ const ManualPostView: FC<{
               )}
             >
               {item?.type === 'image' && (
-                <img
-                  src={item.url}
-                  alt={media.name}
-                  className="size-full object-contain"
-                />
+                <MediaZoomButton
+                  onClick={() => setShown(slides.indexOf(item))}
+                  label={t('lightbox_show_slide', { number: media.index + 1 })}
+                  className="size-full"
+                >
+                  <img
+                    src={item.url}
+                    alt={media.name}
+                    className="size-full object-contain"
+                  />
+                </MediaZoomButton>
               )}
               {item?.type === 'video' && (
-                <video
-                  src={item.url}
-                  controls
-                  playsInline
-                  className="size-full object-contain"
-                />
+                <>
+                  <video
+                    src={item.url}
+                    controls
+                    playsInline
+                    className="size-full object-contain"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="icon-sm"
+                    className="absolute end-2 top-2 bg-background/80 shadow-sm backdrop-blur"
+                    onClick={() => setShown(slides.indexOf(item))}
+                    aria-label={t('lightbox_show_large')}
+                    title={t('lightbox_show_large')}
+                  >
+                    <Maximize2Icon />
+                  </Button>
+                </>
               )}
               {!item && !failed && (
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -618,6 +663,11 @@ const ManualPostView: FC<{
           );
         })}
       </div>
+      <MediaLightbox
+        media={slides}
+        index={shown}
+        onClose={() => setShown(null)}
+      />
       {failed && (
         <Alert variant="destructive">
           <CircleAlertIcon />

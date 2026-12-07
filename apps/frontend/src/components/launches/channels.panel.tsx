@@ -130,6 +130,7 @@ const ChannelRow: FC<{
         picture={integration.picture}
         identifier={integration.identifier}
         name={integration.name}
+        handle={integration.handle}
         disabled={integration.disabled}
       />
       <div className="min-w-0 flex-1">
@@ -439,6 +440,7 @@ export const ChannelPanel: FC<{
                     picture={integration.picture}
                     identifier={integration.identifier}
                     name={integration.name}
+                    link={false}
                     disabled={integration.disabled}
                   />
                 </TooltipTrigger>
@@ -504,6 +506,7 @@ export const ChannelsSheetButton: FC<{
                 size="xs"
                 picture={integration.picture}
                 name={integration.name}
+                link={false}
                 className="rounded-full ring-2 ring-background"
               />
             ))}

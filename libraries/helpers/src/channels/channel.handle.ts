@@ -34,24 +34,34 @@ export const handleFromFeed = (feed: { platform_url?: string | null }[]) => {
   return null;
 };
 
+const SITES: Record<string, { name: string; url: (handle: string) => string }> =
+  {
+    tiktok: { name: 'TikTok', url: (h) => `https://www.tiktok.com/@${h}` },
+    tiktok_business: {
+      name: 'TikTok',
+      url: (h) => `https://www.tiktok.com/@${h}`,
+    },
+    instagram: {
+      name: 'Instagram',
+      url: (h) => `https://www.instagram.com/${h}/`,
+    },
+    youtube: { name: 'YouTube', url: (h) => `https://www.youtube.com/@${h}` },
+  };
+
+/** the channel's page on its platform and the platform's name, or null without a handle */
+export const channelPage = (
+  identifier: string,
+  handle?: string | null
+): { url: string; handle: string; site: string } | null => {
+  const clean = normalizeHandle(handle);
+  const site = SITES[identifier];
+  return clean && site
+    ? { url: site.url(clean), handle: clean, site: site.name }
+    : null;
+};
+
 /** the channel's page on its platform, or null without a handle */
 export const channelUrl = (
   identifier: string,
   handle?: string | null
-): string | null => {
-  const clean = normalizeHandle(handle);
-  if (!clean) {
-    return null;
-  }
-  switch (identifier) {
-    case 'tiktok':
-    case 'tiktok_business':
-      return `https://www.tiktok.com/@${clean}`;
-    case 'instagram':
-      return `https://www.instagram.com/${clean}/`;
-    case 'youtube':
-      return `https://www.youtube.com/@${clean}`;
-    default:
-      return null;
-  }
-};
+): string | null => channelPage(identifier, handle)?.url ?? null;

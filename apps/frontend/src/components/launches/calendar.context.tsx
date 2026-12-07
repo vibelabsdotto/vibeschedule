@@ -55,6 +55,8 @@ export interface Integrations {
   offline?: boolean;
   display: string;
   identifier: string;
+  // the @ on the platform, for the link to the channel's page
+  handle?: string | null;
   type: string;
   picture: string;
   time: {

@@ -65,6 +65,7 @@ interface PayChannel {
   name: string;
   picture: string;
   identifier: string;
+  handle: string | null;
   state: 'active' | 'pending' | 'disconnected' | 'deleted';
   /** the setting, null: not paid */
   monthlyFeeCents: number | null;
@@ -397,6 +398,7 @@ const ClipperPay: FC = () => {
                             picture={channel.picture}
                             identifier={channel.identifier}
                             name={channel.name}
+                            handle={channel.handle}
                           />
                           <span className="truncate font-medium">{channel.name}</span>
                           {channel.state !== 'active' && (

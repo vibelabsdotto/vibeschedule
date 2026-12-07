@@ -30,10 +30,10 @@ import {
   TableRow,
 } from '@vibeschedule/frontend/components/ui/table';
 import {
-  ChannelAvatar,
   DeltaBadge,
   KpiCard,
 } from '@vibeschedule/frontend/components/analytics/bits';
+import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channel.avatar';
 import {
   DailyAreaChart,
   PostsBarChart,
@@ -227,17 +227,22 @@ export function OverviewSection({
         <CardContent>
           <ul className="flex flex-col divide-y rounded-lg border @3xl:hidden">
             {channels.map((c) => (
-              <li key={c.channel.id}>
+              <li
+                key={c.channel.id}
+                className="flex items-center ps-3 hover:bg-muted/50"
+              >
+                <ChannelAvatar
+                  name={c.channel.name}
+                  picture={c.channel.picture}
+                  identifier={c.channel.identifier}
+                  handle={c.channel.handle}
+                  size="md"
+                />
                 <button
                   type="button"
                   onClick={() => onOpen(c.channel.id)}
-                  className="flex w-full items-center gap-3 p-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <ChannelAvatar
-                    name={c.channel.name}
-                    picture={c.channel.picture}
-                    identifier={c.channel.identifier}
-                  />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-sm font-medium">
                       {c.channel.name}
@@ -286,38 +291,42 @@ export function OverviewSection({
                     onClick={() => onOpen(c.channel.id)}
                   >
                     <TableCell className="max-w-0 w-[32%]">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpen(c.channel.id);
-                        }}
-                        className="flex w-full min-w-0 items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                      >
+                      <div className="flex min-w-0 items-center gap-3">
                         <ChannelAvatar
                           name={c.channel.name}
                           picture={c.channel.picture}
                           identifier={c.channel.identifier}
+                          handle={c.channel.handle}
+                          size="md"
                         />
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="truncate font-medium">
-                            {c.channel.name}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpen(c.channel.id);
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                        >
+                          <span className="flex min-w-0 flex-col gap-0.5">
+                            <span className="truncate font-medium">
+                              {c.channel.name}
+                            </span>
+                            {c.error ? (
+                              <span className="flex items-center gap-1 truncate text-xs text-destructive">
+                                <CircleAlertIcon className="size-3" />
+                                {t('analytics_channel_error')}
+                              </span>
+                            ) : c.channel.app ? (
+                              <span className="truncate text-xs text-muted-foreground">
+                                {c.channel.app.name}
+                              </span>
+                            ) : null}
                           </span>
-                          {c.error ? (
-                            <span className="flex items-center gap-1 truncate text-xs text-destructive">
-                              <CircleAlertIcon className="size-3" />
-                              {t('analytics_channel_error')}
-                            </span>
-                          ) : c.channel.app ? (
-                            <span className="truncate text-xs text-muted-foreground">
-                              {c.channel.app.name}
-                            </span>
+                          {c.channel.disabled ? (
+                            <Badge variant="outline">{t('analytics_disabled')}</Badge>
                           ) : null}
-                        </span>
-                        {c.channel.disabled ? (
-                          <Badge variant="outline">{t('analytics_disabled')}</Badge>
-                        ) : null}
-                      </button>
+                        </button>
+                      </div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatInt(c.current.posts)}
