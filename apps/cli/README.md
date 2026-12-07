@@ -36,7 +36,7 @@ vibeschedule auth:check
 | Befehl | Zweck |
 | --- | --- |
 | `auth:check` | Schlüssel prüfen, zeigt API-URL und Anzahl Kanäle |
-| `integrations:list [--app <id>] [--user <nutzer-id>] [--no-clippers]` | Kanäle mit ID, Plattform (`identifier`), App, `manualOnly`, `pending` und den zuständigen Nutzern (`users`). `pending: true` ist der Kanal eines Clipper-Accounts, der noch nicht verbunden ist: Posts darauf gehen nur manuell und bleiben beim Verbinden am Kanal. `offline: true` ist ein Kanal ohne Verbindung (siehe `integrations:offline`). `--app none` zeigt Kanäle ohne App |
+| `integrations:list [--app <id>] [--user <nutzer-id>] [--no-clippers \| --only-clippers]` | Kanäle mit ID, Plattform (`identifier`), App, `manualOnly`, `pending` und den zuständigen Nutzern (`users`). `pending: true` ist der Kanal eines Clipper-Accounts, der noch nicht verbunden ist: Posts darauf gehen nur manuell und bleiben beim Verbinden am Kanal. `offline: true` ist ein Kanal ohne Verbindung (siehe `integrations:offline`). `--app none` zeigt Kanäle ohne App |
 | `integrations:offline <plattform> <name> [-u <handle>] [--picture <datei\|url>] [--app <app>] [--users <nutzer>]` | Kanal ohne Verbindung anlegen, z. B. für einen Account auf einem Cloud-Phone: Er steht im Kalender und unter „Manuell posten“, Posts darauf gehen nur von Hand raus (`posts:create --manual -i <id>`), nichts geht an Post for Me. Plattform wie bei `integrations:connect-url` (`tiktok`, `instagram`, `youtube`, …). `--picture` lädt eine Datei hoch oder nimmt eine https-URL, `--users` setzt die Zuständigen. Entfernen wie jeden Kanal in der Web-App (Trennen) |
 | `integrations:app <kanal-id> <app>` | App eines Kanals setzen (App-ID oder Name), `none` entfernt sie |
 | `integrations:refresh-profiles [kanal-id]` | Name und Profilbild so, wie TikTok sie jetzt zeigt (PfM kennt sie nur vom Verbinden). Ohne ID alle verbundenen TikTok-Kanäle. Danach überschreibt der PfM-Abgleich sie nicht mehr. Läuft nur auf Aufruf, nie von selbst |
@@ -71,14 +71,14 @@ vibeschedule auth:check
 | `upload <datei-oder-url>` | In die Mediathek hochladen, gibt `path` (öffentliche URL) zurück |
 | `media:list [-s <suche>] [-p <seite>]` | Mediathek, neueste zuerst |
 | `posts:create ...` | Post anlegen, siehe unten |
-| `posts:list [--start <iso>] [--end <iso>] [--app <id>] [--user <nutzer-id>] [--no-clippers] [--media]` | Posts im Zeitraum, Standard 30 Tage zurück bis 30 Tage voraus. `--media` gibt pro Post `media` mit den Medien-URLs in Reihenfolge mit (Slides bzw. Video) |
+| `posts:list [--start <iso>] [--end <iso>] [--app <id>] [--user <nutzer-id>] [--no-clippers \| --only-clippers] [--media]` | Posts im Zeitraum, Standard 30 Tage zurück bis 30 Tage voraus. `--media` gibt pro Post `media` mit den Medien-URLs in Reihenfolge mit (Slides bzw. Video) |
 | `posts:delete <post-id>` | Post mit allen Kanälen seiner Gruppe löschen |
 | `posts:delete-group <gruppe>` | Alle Posts einer Gruppe löschen |
 | `posts:posted <post-id> [--url <link>] [--undo]` | Manuellen Post als gepostet markieren, nachdem ihn jemand von Hand veröffentlicht hat (z. B. auf einem Cloud-Phone), wie „Gepostet“ unter „Manuell posten“. `--url` ist der Link des Posts (verknüpft bei TikTok die Zahlen), `--undo` macht ihn wieder offen |
 | `posts:media <kanal-id> <post> <medien…>` | Slides eines veröffentlichten Posts ins Medienarchiv laden, z. B. eines von Hand oder in einem anderen Tool geposteten TikTok-Fotoposts (der Feed hat davon nur das Cover). `<post>` wie bei `posts:set-format` (Link, Plattform-ID, Post-for-Me-ID, letzte 365 Tage). `<medien…>` sind JPEG, PNG oder WebP als Dateien oder URLs, höchstens 35, je bis 10 MB. Dateien gehen nach Namen (`…_2` vor `…_10`, ein Shell-Glob passt also), eine Liste mit URLs bleibt in der angegebenen Reihenfolge; URLs lädt die CLI selbst. Ersetzt die bisherigen Slides des Posts; dieselbe Datei noch einmal legt keine zweite Kopie an |
 | `posts:find-slot <kanal-id>` | Nächster freier Zeitslot des Kanals |
 | `formats:list` | Formate mit ID, Beschreibung und den Kanälen, auf denen sie laufen (`status` ACTIVE, TESTING oder PAUSED) |
-| `formats:overview [--app <id>] [--user <nutzer-id>] [--no-clippers] [-d <tage>]` | Pro Kanal seine Formate mit Posts, Aufrufen und Likes im Zeitraum (Standard 30 Tage), dazu `feed.withoutFormat`: veröffentlichte Posts ohne Format. `--app none` zeigt Kanäle ohne App |
+| `formats:overview [--app <id>] [--user <nutzer-id>] [--no-clippers \| --only-clippers] [-d <tage>]` | Pro Kanal seine Formate mit Posts, Aufrufen und Likes im Zeitraum (Standard 30 Tage), dazu `feed.withoutFormat`: veröffentlichte Posts ohne Format. `--app none` zeigt Kanäle ohne App |
 | `formats:create <name> [-d <beschreibung>]` | Format anlegen |
 | `formats:update <format> [--name <name>] [-d <beschreibung>]` | Format umbenennen oder Beschreibung ändern, was fehlt, bleibt. `-d ""` leert die Beschreibung |
 | `formats:delete <format>` | Format löschen. Es verschwindet von allen Kanälen, Posts behalten ihren Bezug |
@@ -89,12 +89,12 @@ vibeschedule auth:check
 | `inspiration:add <link…> [--app <app>] [-n <notiz>]` | Links speichern, auch mehrere auf einmal oder mit Text drumherum. TikTok-Kurzlinks (`vm.tiktok.com`) werden aufgelöst; ein schon gespeichertes Video kommt mit `duplicate: true` zurück. Das Vorschaubild holt vibeschedule beim Speichern; fehlt es, lädt erneutes Hinzufügen es nach |
 | `inspiration:update <id> [-f <format>] [-s open\|done\|skipped] [--app <app>] [-n <notiz>]` | Link dem Format zuordnen, das daraus wurde (ein offener Link ist damit erledigt), verwerfen (`-s skipped`), App oder Notiz ändern. `none` entfernt Format bzw. App, `-n ""` die Notiz |
 | `inspiration:delete <id>` | Gespeicherten Link löschen |
-| `analytics:overview [-d <tage>] [--app <id>] [--user <nutzer-id>] [--no-clippers] [--fresh]` | Alle Kanäle: Summen des Zeitraums (Standard 7 Tage, höchstens 90), Vergleich zum gleich langen Zeitraum davor (`change` in Prozent), Tagesverlauf und `summary` über alle Kanäle. `--app none` zeigt Kanäle ohne App |
+| `analytics:overview [-d <tage>] [--app <id>] [--user <nutzer-id>] [--no-clippers \| --only-clippers] [--fresh]` | Alle Kanäle: Summen des Zeitraums (Standard 7 Tage, höchstens 90), Vergleich zum gleich langen Zeitraum davor (`change` in Prozent), Tagesverlauf und `summary` über alle Kanäle. `--app none` zeigt Kanäle ohne App |
 | `analytics:account <kanal-id> [-d <tage>] [--fresh] [--media]` | Ein Kanal: Kennzahlen mit Vergleich, `series` pro Tag und alle Posts des Zeitraums mit Metriken, Link, Vorschaubild und zugehörigem vibeschedule-Post samt Format. `--media` gibt pro Post `media` aus dem Medienarchiv mit (siehe unten), `null` solange nichts archiviert ist |
 | `analytics:channel <kanal-id> [-d <tage>]` | Statistiken eines Kanals, Standard 7 Tage |
 | `analytics:post <post-id>` | Statistiken eines veröffentlichten Posts |
 
-`<format>` und `<app>` nehmen die ID oder den Namen (Groß- und Kleinschreibung egal). `--user` filtert auf die Kanäle, für die dieser Nutzer zuständig ist (ID aus `users:list`), dazu die Kanäle der Clipper, die er betreut. `--no-clippers` lässt alle Kanäle weg, für die ein Clipper zuständig ist.
+`<format>` und `<app>` nehmen die ID oder den Namen (Groß- und Kleinschreibung egal). `--user` filtert auf die Kanäle, für die dieser Nutzer zuständig ist (ID aus `users:list`), dazu die Kanäle der Clipper, die er betreut. `--no-clippers` lässt alle Kanäle weg, für die ein Clipper zuständig ist. `--only-clippers` zeigt nur diese Kanäle (Analytics nur für Clipper), mit `--user` die der betreuten Clipper (bei der ID eines Clippers die eigenen). Beides zusammen geht nicht.
 
 Zuständige: Jeder Nutzer kann für Kanäle zuständig sein. Bei Admins und Team ist das nur eine Zuordnung zum Filtern. Ein Clipper sieht in der App nur seine Kanäle und postet sie von Hand, deshalb geht ein Kanal, den ein Clipper bekommt, auf „Nur manuell“. Wird der Clipper wieder entfernt, bleibt „Nur manuell“ stehen (`integrations:manual-only <kanal-id> --off` hebt es auf).
 

@@ -93,3 +93,28 @@ test('a user covers the channels of their clippers, clippers=no hides them', () 
   assert.equal(channelMatches(own, { user: 'u1', clippers: 'no' }), true);
   assert.equal(channelMatches(own, { clippers: 'no' }), true);
 });
+
+test('clippers=only keeps the clipper channels, with a user the ones they look after', () => {
+  const clipped = {
+    app: null,
+    users: [{ id: 'c1', role: 'CLIPPER', managerId: 'u1' }],
+  };
+  const other = {
+    app: null,
+    users: [{ id: 'c2', role: 'CLIPPER', managerId: 'u2' }],
+  };
+  const own = { app: null, users: [{ id: 'u1', role: 'USER' }] };
+  const loose = { app: null, users: [] };
+  assert.equal(channelMatches(clipped, { clippers: 'only' }), true);
+  assert.equal(channelMatches(other, { clippers: 'only' }), true);
+  assert.equal(channelMatches(own, { clippers: 'only' }), false);
+  assert.equal(channelMatches(loose, { clippers: 'only' }), false);
+  assert.equal(channelMatches(clipped, { user: 'u1', clippers: 'only' }), true);
+  assert.equal(channelMatches(other, { user: 'u1', clippers: 'only' }), false);
+  assert.equal(channelMatches(own, { user: 'u1', clippers: 'only' }), false);
+  assert.equal(channelMatches(clipped, { user: 'c1', clippers: 'only' }), true);
+  assert.equal(
+    channelMatches(clipped, { user: 'me', clippers: 'only' }, 'u1'),
+    true
+  );
+});

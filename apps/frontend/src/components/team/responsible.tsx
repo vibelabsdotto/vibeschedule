@@ -14,6 +14,7 @@ import { useFetch } from '@vibeschedule/helpers/utils/custom.fetch';
 import {
   ME,
   NO_CLIPPERS,
+  ONLY_CLIPPERS,
   TeamUser,
 } from '@vibeschedule/helpers/channels/channel.filter';
 import { useT } from '@vibeschedule/react/translation/get.transation.service.client';
@@ -367,9 +368,10 @@ const FilterList: FC<{
 
 /**
  * The "Zuständig" filter: everyone, me or one team member, and whether the
- * channels of clippers count (`clippers`, see `NO_CLIPPERS`). With them, a
- * person also covers the channels of the clippers they look after. A saved
- * member who left the team falls back to everyone.
+ * channels of clippers count, are left out or are the only ones (`clippers`,
+ * see `NO_CLIPPERS`/`ONLY_CLIPPERS`). With them, a person also covers the
+ * channels of the clippers they look after. A saved member who left the team
+ * falls back to everyone.
  */
 export const ResponsibleFilter: FC<{
   value: string | null;
@@ -401,6 +403,7 @@ export const ResponsibleFilter: FC<{
     () => [
       { value: WITH_CLIPPERS, label: t('yes') },
       { value: NO_CLIPPERS, label: t('no') },
+      { value: ONLY_CLIPPERS, label: t('responsible_clippers_only') },
     ],
     [t]
   );
@@ -414,9 +417,10 @@ export const ResponsibleFilter: FC<{
   const current = value || ALL;
   const pick = (next: string) => onChange(next === ALL ? null : next);
   const currentClippers =
-    clippers === NO_CLIPPERS ? NO_CLIPPERS : WITH_CLIPPERS;
+    clipperItems.find((item) => item.value === clippers)?.value ??
+    WITH_CLIPPERS;
   const pickClippers = (next: string) =>
-    onClippersChange(next === NO_CLIPPERS ? NO_CLIPPERS : null);
+    onClippersChange(next === WITH_CLIPPERS ? null : next);
 
   if (list) {
     return (
@@ -492,7 +496,7 @@ export const ResponsibleFilter: FC<{
         <SelectTrigger
           className={cn(
             'h-9 md:h-8',
-            currentClippers === NO_CLIPPERS && 'border-primary/40 bg-muted',
+            currentClippers !== WITH_CLIPPERS && 'border-primary/40 bg-muted',
             className
           )}
           aria-label={t('responsible_clippers_filter')}
