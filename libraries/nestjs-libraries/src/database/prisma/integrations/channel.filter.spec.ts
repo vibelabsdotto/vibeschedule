@@ -51,6 +51,35 @@ test('clippers=no leaves out clipper channels', () => {
   });
 });
 
+test('clippers=only keeps only clipper channels', () => {
+  assert.deepEqual(channelFilter({ clippers: 'only' }), { clippers: true });
+  assert.deepEqual(channelFilter({ clippers: ' only ' }), { clippers: true });
+  assert.deepEqual(channelWhere({ clippers: true }), {
+    users: { some: clipper() },
+  });
+});
+
+test('clippers=only with a user: the clippers that user looks after', () => {
+  // a team member: the channels of their clippers (their own ones only
+  // where a clipper is responsible too); a clipper: their own channels
+  assert.deepEqual(channelWhere(channelFilter({ user: 'u1', clippers: 'only' })), {
+    AND: [
+      {
+        users: {
+          some: { OR: [{ userId: 'u1' }, clipper({ managerId: 'u1' })] },
+        },
+      },
+      { users: { some: clipper() } },
+    ],
+  });
+});
+
+test('unknown clippers values mean all channels', () => {
+  for (const clippers of ['yes', 'all', 'ONLY', 'true']) {
+    assert.deepEqual(channelFilter({ clippers }), {});
+  }
+});
+
 test('user=me without a session is rejected', () => {
   assert.throws(() => channelFilter({ user: 'me' }), /Anmeldung/);
 });
@@ -65,6 +94,25 @@ test('app, user and clippers combine', () => {
       AND: [
         { users: { some: { userId: 'u1' } } },
         { users: { none: clipper() } },
+      ],
+    }
+  );
+});
+
+test('app, user and only clippers combine', () => {
+  assert.deepEqual(
+    channelWhere(
+      channelFilter({ app: 'a1', user: 'me', clippers: 'only' }, 'u1')
+    ),
+    {
+      appId: 'a1',
+      AND: [
+        {
+          users: {
+            some: { OR: [{ userId: 'u1' }, clipper({ managerId: 'u1' })] },
+          },
+        },
+        { users: { some: clipper() } },
       ],
     }
   );

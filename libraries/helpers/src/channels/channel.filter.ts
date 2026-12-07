@@ -11,6 +11,13 @@ export const ME = 'me';
  */
 export const NO_CLIPPERS = 'no';
 
+/**
+ * `clippers` filter value that keeps only the channels a clipper is
+ * responsible for. With a `user` filter: that user's clipper channels, i.e.
+ * the channels of the clippers they look after (or their own, for a clipper).
+ */
+export const ONLY_CLIPPERS = 'only';
+
 export type TeamRole = 'ADMIN' | 'USER' | 'CLIPPER';
 
 /** A team member, also as one of the people responsible for a channel */

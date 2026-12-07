@@ -4,6 +4,7 @@ import {
   ME,
   NO_APP,
   NO_CLIPPERS,
+  ONLY_CLIPPERS,
 } from '@vibeschedule/helpers/channels/channel.filter';
 
 /** The `app`, `user` and `clippers` query params as the routes take them */
@@ -15,14 +16,19 @@ export interface ChannelFilterQuery {
 
 /**
  * `appId: null` means channels without an app. `clippers: false` leaves out
- * the channels of clippers; otherwise `userId` also covers the channels of
- * the clippers that user looks after.
+ * the channels of clippers, `clippers: true` keeps only those; otherwise
+ * `userId` also covers the channels of the clippers that user looks after.
  */
 export interface ChannelFilter {
   appId?: string | null;
   userId?: string;
-  clippers?: false;
+  clippers?: boolean;
 }
+
+const clipperValues: Record<string, boolean> = {
+  [NO_CLIPPERS]: false,
+  [ONLY_CLIPPERS]: true,
+};
 
 // `user=me` needs a session, the public API has none
 export function channelFilter(
@@ -31,13 +37,14 @@ export function channelFilter(
 ): ChannelFilter {
   const app = query.app?.trim();
   const user = query.user?.trim();
+  const clippers = clipperValues[query.clippers?.trim() ?? ''];
   if (user === ME && !currentUserId) {
     throw new BadRequestException('user=me gibt es nur mit Anmeldung');
   }
   return {
     ...(app ? { appId: app === NO_APP ? null : app } : {}),
     ...(user ? { userId: user === ME ? currentUserId : user } : {}),
-    ...(query.clippers?.trim() === NO_CLIPPERS ? { clippers: false } : {}),
+    ...(clippers !== undefined ? { clippers } : {}),
   };
 }
 
@@ -60,8 +67,8 @@ export function channelWhere(
       },
     });
   }
-  if (clippers === false) {
-    users.push({ users: { none: clipper() } });
+  if (clippers !== undefined) {
+    users.push({ users: clippers ? { some: clipper() } : { none: clipper() } });
   }
   return {
     ...(appId !== undefined ? { appId } : {}),

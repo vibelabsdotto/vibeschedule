@@ -8,6 +8,7 @@ import type {
   AccountAnalytics,
   AnalyticsOverview,
 } from '@vibeschedule/helpers/utils/analytics.types';
+import type { TeamUser } from '@vibeschedule/helpers/channels/channel.filter';
 
 export const PERIODS = [7, 14, 30, 90] as const;
 
@@ -23,6 +24,7 @@ export interface ChannelItem {
   identifier: string;
   disabled: boolean;
   app: AppItem | null;
+  users?: TeamUser[];
 }
 
 const swrOptions = {

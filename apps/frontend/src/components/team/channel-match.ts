@@ -2,6 +2,7 @@ import {
   ME,
   NO_APP,
   NO_CLIPPERS,
+  ONLY_CLIPPERS,
 } from '@vibeschedule/helpers/channels/channel.filter';
 
 export interface ChannelFilterValue {
@@ -29,7 +30,8 @@ export const channelMatches = (
   }
   const users = channel.users ?? [];
   const withClippers = clippers !== NO_CLIPPERS;
-  if (!withClippers && users.some((u) => u.role === 'CLIPPER')) {
+  const clipped = users.some((u) => u.role === 'CLIPPER');
+  if (clipped ? !withClippers : clippers === ONLY_CLIPPERS) {
     return false;
   }
   if (user) {

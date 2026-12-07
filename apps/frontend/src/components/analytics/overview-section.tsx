@@ -49,18 +49,24 @@ import {
   engagementByLabel,
   type OverviewState,
 } from '@vibeschedule/frontend/components/analytics/use-analytics';
+import { ClipperCard } from '@vibeschedule/frontend/components/analytics/clipper-card';
 import { cn } from '@vibeschedule/frontend/lib/utils';
 
 export function OverviewSection({
   days,
   filtered,
+  byClipper,
   state,
   onOpen,
+  onClipper,
 }: {
   days: number;
   filtered: boolean;
+  /** only clipper channels: adds their totals per clipper */
+  byClipper: boolean;
   state: OverviewState;
   onOpen: (id: string) => void;
+  onClipper: (userId: string) => void;
 }) {
   const t = useT();
   const { data, error, isLoading, mutate } = state;
@@ -202,6 +208,16 @@ export function OverviewSection({
           </CardContent>
         </Card>
       </div>
+
+      {byClipper ? (
+        <ClipperCard
+          channels={data.channels}
+          primaryLabel={summary.primaryLabel}
+          label={label}
+          prevHint={prevHint}
+          onPick={onClipper}
+        />
+      ) : null}
 
       <Card className="@container">
         <CardHeader>

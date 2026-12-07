@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { apiUrl, request, uploadFile, uploadPostMedia } from './api';
+import { channelQuery } from './filter';
 import { buildPost } from './posts';
 import { idList, resolveId } from './resolve';
 
@@ -18,6 +19,12 @@ const clippersOption = {
   describe: 'Kanäle von Clippern einbeziehen (--no-clippers lässt sie weg)',
   type: 'boolean',
   default: true,
+} as const;
+
+const onlyClippersOption = {
+  describe: 'Nur Kanäle von Clippern (mit --user: die der betreuten Clipper)',
+  type: 'boolean',
+  default: false,
 } as const;
 
 const resolveFormat = async (value: string) =>
@@ -60,12 +67,10 @@ yargs(hideBin(process.argv))
           type: 'string',
         })
         .option('user', userOption)
-        .option('clippers', clippersOption),
+        .option('clippers', clippersOption)
+        .option('only-clippers', onlyClippersOption),
     async (argv) => {
-      const query = new URLSearchParams();
-      if (argv.app) query.set('app', argv.app);
-      if (argv.user) query.set('user', argv.user);
-      if (!argv.clippers) query.set('clippers', 'no');
+      const query = channelQuery(argv);
       print(await request(`/integrations${query.size ? `?${query}` : ''}`));
     }
   )
@@ -1001,6 +1006,7 @@ yargs(hideBin(process.argv))
         })
         .option('user', userOption)
         .option('clippers', clippersOption)
+        .option('only-clippers', onlyClippersOption)
         .option('media', {
           describe: 'Medien-URLs jedes Posts mitgeben (Slides in Reihenfolge)',
           type: 'boolean',
@@ -1012,9 +1018,7 @@ yargs(hideBin(process.argv))
         startDate: argv.start || new Date(Date.now() - 30 * day).toISOString(),
         endDate: argv.end || new Date(Date.now() + 30 * day).toISOString(),
       });
-      if (argv.app) query.set('app', argv.app);
-      if (argv.user) query.set('user', argv.user);
-      if (!argv.clippers) query.set('clippers', 'no');
+      channelQuery(argv, query);
       if (argv.media) query.set('media', '1');
       print(await request(`/posts?${query}`));
     }
@@ -1115,12 +1119,11 @@ yargs(hideBin(process.argv))
           default: 30,
         })
         .option('user', userOption)
-        .option('clippers', clippersOption),
+        .option('clippers', clippersOption)
+        .option('only-clippers', onlyClippersOption),
     async (argv) => {
       const query = new URLSearchParams({ days: String(argv.days) });
-      if (argv.app) query.set('app', argv.app);
-      if (argv.user) query.set('user', argv.user);
-      if (!argv.clippers) query.set('clippers', 'no');
+      channelQuery(argv, query);
       print(await request(`/formats/overview?${query}`));
     }
   )
@@ -1555,6 +1558,7 @@ yargs(hideBin(process.argv))
         })
         .option('user', userOption)
         .option('clippers', clippersOption)
+        .option('only-clippers', onlyClippersOption)
         .option('fresh', {
           describe: 'Cache umgehen und den Feed neu laden',
           type: 'boolean',
@@ -1562,9 +1566,7 @@ yargs(hideBin(process.argv))
         }),
     async (argv) => {
       const query = new URLSearchParams({ days: String(argv.days) });
-      if (argv.app) query.set('app', argv.app);
-      if (argv.user) query.set('user', argv.user);
-      if (!argv.clippers) query.set('clippers', 'no');
+      channelQuery(argv, query);
       if (argv.fresh) query.set('fresh', '1');
       print(await request(`/analytics/overview?${query}`));
     }

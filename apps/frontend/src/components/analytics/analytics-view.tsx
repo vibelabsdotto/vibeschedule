@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { NO_APP } from '@vibeschedule/helpers/channels/channel.filter';
+import {
+  NO_APP,
+  ONLY_CLIPPERS,
+} from '@vibeschedule/helpers/channels/channel.filter';
 import { usePersistedFilters } from '@vibeschedule/frontend/lib/use-persisted-filters';
 import { ResponsibleFilter } from '@vibeschedule/frontend/components/team/responsible';
 import { RefreshCwIcon } from 'lucide-react';
@@ -219,9 +222,11 @@ export function AnalyticsView() {
       ) : (
         <OverviewSection
           days={days}
-          filtered={!!app || !!user}
+          filtered={!!app || !!user || !!clippers}
+          byClipper={clippers === ONLY_CLIPPERS}
           state={overview}
           onOpen={(id) => setParams({ account: id })}
+          onClipper={(id) => setParams({ user: id })}
         />
       )}
     </PageBody>
