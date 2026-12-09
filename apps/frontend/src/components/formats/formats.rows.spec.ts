@@ -30,7 +30,6 @@ const format = (id: string, over: Partial<Format> = {}): Format => ({
   lifecycle: 'ACTIVE',
   retiredReason: null,
   playbookUpdatedAt: null,
-  updatedAt: '2026-12-01T00:00:00.000Z',
   hasPlaybook: false,
   spec: null,
   resources: null,
@@ -143,6 +142,16 @@ test('account rows use the numbers and the note of that account', () => {
       ['a:f1', 'Hook auf Englisch', 900, true],
       ['a:gone', null, 10, true],
     ]
+  );
+  const fresh = channel('b', [
+    {
+      ...entry('f1', { views: 0 }),
+      stats: { ...entry('f1', { views: 0 }).stats, published: 0 },
+    },
+  ]);
+  assert.equal(
+    accountRows(fresh, byId, undefined, () => true)[0].metrics.views,
+    null
   );
   // filters see the format, a deleted one is null
   assert.equal(accountRows(c, byId, undefined, (f) => !!f).length, 1);

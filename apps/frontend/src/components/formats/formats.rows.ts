@@ -197,7 +197,8 @@ export const accountRows = (
           hitRate: stats.hitRate,
           hitCount: stats.hitCount,
           hitThreshold: summaries?.[entry.formatId]?.hitThreshold ?? null,
-          views: stats.views,
+          // no posts here yet: no numbers, not zero views
+          views: stats.published ? stats.views : null,
           lastPostAt: stats.lastPostAt,
         },
       },
@@ -233,7 +234,6 @@ export const SORT_KEYS = [
   'hitRate',
   'views',
   'lastPost',
-  'updated',
 ] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = 'asc' | 'desc';
@@ -313,8 +313,6 @@ const sortValue = (row: FormatTableRow, key: SortKey): SortValue => {
       return m.views;
     case 'lastPost':
       return m.lastPostAt;
-    case 'updated':
-      return row.format?.updatedAt ?? null;
   }
 };
 

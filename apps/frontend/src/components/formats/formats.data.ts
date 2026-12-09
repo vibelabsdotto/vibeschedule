@@ -61,7 +61,6 @@ export interface Format {
   lifecycle: FormatLifecycle;
   retiredReason: string | null;
   playbookUpdatedAt: string | null;
-  updatedAt: string;
   hasPlaybook: boolean;
   spec: FormatSpec | null;
   resources: FormatResource[] | null;

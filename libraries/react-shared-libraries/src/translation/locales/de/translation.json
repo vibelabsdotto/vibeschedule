@@ -1300,6 +1300,5 @@
   "formats_table_scheduled_other": "{{count}} geplant",
   "formats_table_assets_one": "{{count}} Asset",
   "formats_table_assets_other": "{{count}} Assets",
-  "formats_table_content": "Inhalte",
-  "formats_table_updated": "Bearbeitet"
+  "formats_table_content": "Inhalte"
 }

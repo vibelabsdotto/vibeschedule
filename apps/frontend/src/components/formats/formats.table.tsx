@@ -365,7 +365,7 @@ const Row = ({
 
   return (
     <TableRow className="group/row relative text-[13px] hover:bg-muted/40 has-aria-expanded:bg-muted/40">
-      <TableCell className={cn(cell, 'max-w-[18rem] min-w-[13rem]')}>
+      <TableCell className={cn(cell, 'max-w-[15rem] min-w-[12rem]')}>
         <div className="flex min-w-0 flex-col">
           <Link
             href={href}
@@ -378,14 +378,17 @@ const Row = ({
             {row.name}
           </Link>
           {row.description ? (
-            <span className="truncate text-xs text-muted-foreground">
+            <span
+              className="truncate text-xs text-muted-foreground"
+              title={row.description}
+            >
               {row.description}
             </span>
           ) : null}
         </div>
       </TableCell>
       {showApp ? (
-        <TableCell className={cn(cell, 'max-w-[9rem] truncate')}>
+        <TableCell className={cn(cell, 'max-w-[8rem] truncate')}>
           {format?.app ? format.app.name : <Dash />}
         </TableCell>
       ) : null}
@@ -565,12 +568,6 @@ const Row = ({
           <Dash />
         )}
       </TableCell>
-      <TableCell
-        className={cn(cell, 'text-muted-foreground tabular-nums')}
-        title={format ? formatLongDate(format.updatedAt) : undefined}
-      >
-        {format ? formatShortDate(format.updatedAt) : <Dash />}
-      </TableCell>
       <TableCell className={cn(cell, pinned, 'w-8 pe-2 text-right')}>
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -662,7 +659,7 @@ export const FormatsTable = ({
   actions: FormatsTableActions;
 }) => {
   const t = useT();
-  const columns = showApp ? 13 : 12;
+  const columns = showApp ? 12 : 11;
   const sortProps = { sort, onSort };
   return (
     <Table
@@ -730,11 +727,6 @@ export const FormatsTable = ({
             {...sortProps}
           />
           <TableHead className={head}>{t('formats_table_content')}</TableHead>
-          <SortHead
-            sortKey="updated"
-            label={t('formats_table_updated')}
-            {...sortProps}
-          />
           <TableHead className={cn(head, 'right-0 z-30 w-8')}>
             <span className="sr-only">{t('formats_ssot_more_actions')}</span>
           </TableHead>
