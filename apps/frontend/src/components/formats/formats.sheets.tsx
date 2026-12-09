@@ -1,10 +1,23 @@
 'use client';
 
 import { FormEvent, ReactElement, useEffect, useMemo, useState } from 'react';
-import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import Link from 'next/link';
+import {
+  BookOpenIcon,
+  CheckIcon,
+  MergeIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { useT } from '@vibeschedule/react/translation/get.transation.service.client';
 import { useToaster } from '@vibeschedule/react/toaster/toaster';
-import { Button } from '@vibeschedule/frontend/components/ui/button';
+import { cn } from '@vibeschedule/frontend/lib/utils';
+import {
+  Button,
+  buttonVariants,
+} from '@vibeschedule/frontend/components/ui/button';
 import { Input } from '@vibeschedule/frontend/components/ui/input';
 import { Textarea } from '@vibeschedule/frontend/components/ui/textarea';
 import { Spinner } from '@vibeschedule/frontend/components/ui/spinner';
@@ -49,9 +62,25 @@ import {
   AlertDialogTrigger,
 } from '@vibeschedule/frontend/components/ui/alert-dialog';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@vibeschedule/frontend/components/ui/dialog';
+import {
+  Alert,
+  AlertDescription,
+} from '@vibeschedule/frontend/components/ui/alert';
+import {
   App,
+  FORMAT_KINDS,
+  FORMAT_LIFECYCLES,
   FORMAT_STATUSES,
   Format,
+  FormatKind,
+  FormatLifecycle,
   FormatStatus,
   useApps,
   useChannels,
@@ -59,6 +88,8 @@ import {
   useFormatsApi,
 } from '@vibeschedule/frontend/components/formats/formats.data';
 import {
+  kindLabelKey,
+  lifecycleLabelKey,
   StatusBadge,
   statusLabelKey,
 } from '@vibeschedule/frontend/components/formats/formats.ui';
@@ -66,6 +97,7 @@ import { ChannelAvatar } from '@vibeschedule/frontend/components/launches/channe
 
 const NEW_FORMAT = '__new';
 const NO_APP_VALUE = '__none';
+const NO_KIND_VALUE = '__none';
 
 const useBusy = () => {
   const toaster = useToaster();
@@ -153,8 +185,12 @@ const StatusToggle = ({
 /* ---------------------------------------------------------------- format */
 
 export type FormatSheetState =
-  | { mode: 'create' }
+  /** appId: preselected app, e.g. the one the page is filtered to */
+  | { mode: 'create'; appId?: string }
   | { mode: 'edit'; formatId: string };
+
+const selectTrigger =
+  'w-full data-[size=default]:h-10 md:data-[size=default]:h-8';
 
 export const FormatSheet = ({
   state,
@@ -167,6 +203,7 @@ export const FormatSheet = ({
   const api = useFormatsApi();
   const { data: formats } = useFormats();
   const { data: channels } = useChannels();
+  const { data: apps } = useApps();
   const { busy, error, setError, run } = useBusy();
   const format =
     state?.mode === 'edit'
@@ -174,18 +211,54 @@ export const FormatSheet = ({
       : undefined;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [appId, setAppId] = useState<string | null>(null);
+  const [kind, setKind] = useState<FormatKind | null>(null);
+  const [language, setLanguage] = useState('');
+  const [lifecycle, setLifecycle] = useState<FormatLifecycle>('ACTIVE');
+  const [retiredReason, setRetiredReason] = useState('');
+  const [merging, setMerging] = useState(false);
 
   useEffect(() => {
     if (!state) return;
     setName(format?.name || '');
     setDescription(format?.description || '');
+    setAppId(
+      format ? format.app?.id || null : (state.mode === 'create' && state.appId) || null
+    );
+    setKind(format?.kind || null);
+    setLanguage(format?.language || '');
+    setLifecycle(format?.lifecycle || 'ACTIVE');
+    setRetiredReason(format?.retiredReason || '');
+    setMerging(false);
     setError(null);
     // reset when the sheet opens for another format, not on every refetch
   }, [state]);
 
+  const appItems = [
+    { value: NO_APP_VALUE, label: t('formats_ssot_app_none') },
+    ...(apps || []).map((a) => ({ value: a.id, label: a.name })),
+  ];
+  const kindItems = [
+    { value: NO_KIND_VALUE, label: t('formats_ssot_kind_none') },
+    ...FORMAT_KINDS.map((k) => ({ value: k, label: t(kindLabelKey[k]) })),
+  ];
+  const lifecycleItems = FORMAT_LIFECYCLES.map((l) => ({
+    value: l,
+    label: t(lifecycleLabelKey[l]),
+  }));
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const body = { name: name.trim(), description: description.trim() || null };
+    const body = {
+      name: name.trim(),
+      description: description.trim() || null,
+      appId,
+      kind,
+      language: language.trim() || null,
+      lifecycle,
+      retiredReason:
+        lifecycle === 'RETIRED' ? retiredReason.trim() || null : null,
+    };
     const ok = await run(
       () =>
         format ? api.updateFormat(format.id, body) : api.createFormat(body),
@@ -253,8 +326,145 @@ export const FormatSheet = ({
                   rows={4}
                 />
               </Field>
+              <Field>
+                <FieldLabel>{t('formats_ssot_app')}</FieldLabel>
+                <Select
+                  value={appId || NO_APP_VALUE}
+                  items={appItems}
+                  onValueChange={(v) =>
+                    setAppId(v && v !== NO_APP_VALUE ? String(v) : null)
+                  }
+                >
+                  <SelectTrigger
+                    className={selectTrigger}
+                    aria-label={t('formats_ssot_app')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {appItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <div className="grid grid-cols-[1fr_7rem] gap-4">
+                <Field>
+                  <FieldLabel>{t('formats_ssot_kind')}</FieldLabel>
+                  <Select
+                    value={kind || NO_KIND_VALUE}
+                    items={kindItems}
+                    onValueChange={(v) =>
+                      setKind(
+                        v && v !== NO_KIND_VALUE ? (v as FormatKind) : null
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      className={selectTrigger}
+                      aria-label={t('formats_ssot_kind')}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {kindItems.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="format-language">
+                    {t('formats_ssot_language')}
+                  </FieldLabel>
+                  <Input
+                    id="format-language"
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value)}
+                    placeholder={t('formats_ssot_language_placeholder')}
+                    maxLength={16}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="h-10 md:h-8"
+                  />
+                </Field>
+              </div>
+              <Field>
+                <FieldLabel>{t('formats_ssot_lifecycle')}</FieldLabel>
+                <Select
+                  value={lifecycle}
+                  items={lifecycleItems}
+                  onValueChange={(v) => v && setLifecycle(v as FormatLifecycle)}
+                >
+                  <SelectTrigger
+                    className={selectTrigger}
+                    aria-label={t('formats_ssot_lifecycle')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {lifecycleItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  {t('formats_ssot_lifecycle_hint')}
+                </FieldDescription>
+              </Field>
+              {lifecycle === 'RETIRED' ? (
+                <Field>
+                  <FieldLabel htmlFor="format-retired-reason">
+                    {t('formats_ssot_retired_reason')}
+                  </FieldLabel>
+                  <Input
+                    id="format-retired-reason"
+                    value={retiredReason}
+                    onChange={(e) => setRetiredReason(e.target.value)}
+                    placeholder={t('formats_ssot_retired_reason_placeholder')}
+                    maxLength={500}
+                    className="h-10 md:h-8"
+                  />
+                </Field>
+              ) : null}
               {error ? <FieldError>{error}</FieldError> : null}
             </FieldGroup>
+            {format ? (
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={`/formats/${format.id}`}
+                  className={cn(
+                    buttonVariants({ variant: 'outline' }),
+                    'h-10 md:h-8'
+                  )}
+                >
+                  <BookOpenIcon data-icon="inline-start" />
+                  {t('formats_ssot_open_details')}
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 md:h-8"
+                  onClick={() => setMerging(true)}
+                >
+                  <MergeIcon data-icon="inline-start" />
+                  {t('formats_ssot_merge')}
+                </Button>
+              </div>
+            ) : null}
             {format ? (
               <div className="flex flex-col gap-2">
                 <h3 className="text-sm font-medium">{t('formats_runs_on')}</h3>
@@ -318,8 +528,131 @@ export const FormatSheet = ({
             </Button>
           </SheetFooter>
         </form>
+        <MergeFormatDialog
+          target={merging ? format || null : null}
+          onClose={() => setMerging(false)}
+        />
       </SheetContent>
     </Sheet>
+  );
+};
+
+/* ----------------------------------------------------------------- merge */
+
+/** merges another format into `target`: everything moves, the other is archived */
+export const MergeFormatDialog = ({
+  target,
+  onClose,
+}: {
+  target: Format | null;
+  onClose: () => void;
+}) => {
+  const t = useT();
+  const api = useFormatsApi();
+  const { data: formats } = useFormats();
+  const { busy, error, setError, run } = useBusy();
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const targetId = target?.id;
+
+  useEffect(() => {
+    setSourceId(null);
+    setError(null);
+  }, [targetId]);
+
+  const choices = (formats || []).filter((f) => f.id !== targetId);
+  const items = choices.map((f) => ({ value: f.id, label: f.name }));
+  const source = choices.find((f) => f.id === sourceId);
+
+  const merge = async () => {
+    if (!target || !source) return;
+    const ok = await run(
+      () => api.mergeFormat(target.id, source.id),
+      t('formats_ssot_merged', { source: source.name, target: target.name })
+    );
+    if (ok) onClose();
+  };
+
+  return (
+    <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('formats_ssot_merge')}</DialogTitle>
+          <DialogDescription>
+            {t('formats_ssot_merge_description', { name: target?.name || '' })}
+          </DialogDescription>
+        </DialogHeader>
+        <FieldGroup className="gap-4">
+          <Field data-invalid={!!error || undefined}>
+            <FieldLabel>{t('formats_ssot_merge_source')}</FieldLabel>
+            {choices.length ? (
+              <Select
+                value={sourceId}
+                items={items}
+                onValueChange={(v) => {
+                  setSourceId((v as string) || null);
+                  setError(null);
+                }}
+              >
+                <SelectTrigger
+                  className={selectTrigger}
+                  aria-label={t('formats_ssot_merge_source')}
+                >
+                  <SelectValue placeholder={t('formats_pick_format')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {items.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            ) : (
+              <FieldDescription>{t('formats_ssot_merge_none')}</FieldDescription>
+            )}
+            {error ? <FieldError>{error}</FieldError> : null}
+          </Field>
+          {source && target ? (
+            <Alert variant="destructive">
+              <TriangleAlertIcon />
+              <AlertDescription>
+                {t('formats_ssot_merge_warning', {
+                  source: source.name,
+                  target: target.name,
+                })}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </FieldGroup>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 md:h-8"
+            onClick={onClose}
+            disabled={busy}
+          >
+            {t('cancel')}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-10 md:h-8"
+            onClick={merge}
+            disabled={busy || !source}
+          >
+            {busy ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <MergeIcon data-icon="inline-start" />
+            )}
+            {t('formats_ssot_merge_confirm')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 

@@ -9,10 +9,36 @@ import {
   useAppList,
   useChannelList,
 } from '@vibeschedule/frontend/lib/shared-data';
+import type {
+  FormatResource,
+  FormatSpec,
+  FormatSummaryStats,
+} from '@vibeschedule/helpers/formats/format.metrics';
 
 export type FormatStatus = 'ACTIVE' | 'TESTING' | 'PAUSED';
 
 export const FORMAT_STATUSES: FormatStatus[] = ['ACTIVE', 'TESTING', 'PAUSED'];
+
+/** what kind of post a format makes */
+export type FormatKind = 'PHOTO' | 'VIDEO' | 'UGC';
+
+export const FORMAT_KINDS: FormatKind[] = ['PHOTO', 'VIDEO', 'UGC'];
+
+/** where a format stands overall; FormatStatus is per account */
+export type FormatLifecycle =
+  | 'IDEA'
+  | 'TESTING'
+  | 'ACTIVE'
+  | 'PAUSED'
+  | 'RETIRED';
+
+export const FORMAT_LIFECYCLES: FormatLifecycle[] = [
+  'IDEA',
+  'TESTING',
+  'ACTIVE',
+  'PAUSED',
+  'RETIRED',
+];
 
 export const PERIODS = [7, 30, 90];
 
@@ -26,6 +52,24 @@ export interface Format {
   id: string;
   name: string;
   description: string | null;
+  appId: string | null;
+  /** null when the app was deleted */
+  app: { id: string; name: string } | null;
+  kind: FormatKind | null;
+  /** lowercase content language, e.g. de or en */
+  language: string | null;
+  lifecycle: FormatLifecycle;
+  retiredReason: string | null;
+  playbookUpdatedAt: string | null;
+  hasPlaybook: boolean;
+  spec: FormatSpec | null;
+  resources: FormatResource[] | null;
+  _count: {
+    logs: number;
+    assets: number;
+    inspiration: number;
+    referencePosts: number;
+  };
   integrations: {
     integrationId: string;
     status: FormatStatus;
@@ -41,6 +85,13 @@ export interface FormatStats {
   nextPostAt: string | null;
   views: number | null;
   likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+  medianViews: number | null;
+  hitCount: number;
+  /** percent 0..100, null without posts with views */
+  hitRate: number | null;
 }
 
 export interface OverviewFormat {
@@ -80,6 +131,8 @@ export interface Overview {
   days: number;
   since: string;
   channels: OverviewChannel[];
+  /** per format over all accounts of the filter */
+  formatSummaries: Record<string, FormatSummaryStats>;
 }
 
 export interface Channel {
@@ -131,6 +184,17 @@ const touched = (key: unknown) =>
     key === APPS_KEY ||
     key === CHANNELS_KEY);
 
+/** what create and update send; a missing field stays, null clears it */
+export interface FormatInput {
+  name?: string;
+  description?: string | null;
+  appId?: string | null;
+  kind?: FormatKind | null;
+  language?: string | null;
+  lifecycle?: FormatLifecycle;
+  retiredReason?: string | null;
+}
+
 /** Writes to the API and reloads everything the Formate page shows */
 export const useFormatsApi = () => {
   const json = useJson();
@@ -149,13 +213,14 @@ export const useFormatsApi = () => {
   );
 
   return {
-    createFormat: (body: { name: string; description: string | null }) =>
+    createFormat: (body: FormatInput & { name: string }) =>
       send('POST', '/formats', body) as Promise<{ id: string }>,
-    updateFormat: (
-      id: string,
-      body: { name: string; description: string | null }
-    ) => send('PUT', `/formats/${id}`, body),
+    updateFormat: (id: string, body: FormatInput) =>
+      send('PUT', `/formats/${id}`, body),
     deleteFormat: (id: string) => send('DELETE', `/formats/${id}`),
+    /** moves everything of `sourceFormatId` into `targetId`, archives the source */
+    mergeFormat: (targetId: string, sourceFormatId: string) =>
+      send('POST', `/formats/${targetId}/merge`, { sourceFormatId }),
     assign: (
       formatId: string,
       integrationId: string,
