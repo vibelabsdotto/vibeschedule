@@ -79,8 +79,16 @@ vibeschedule auth:check
 | `posts:find-slot <kanal-id>` | Nächster freier Zeitslot des Kanals |
 | `formats:list` | Formate mit ID, Beschreibung und den Kanälen, auf denen sie laufen (`status` ACTIVE, TESTING oder PAUSED) |
 | `formats:overview [--app <id>] [--user <nutzer-id>] [--no-clippers \| --only-clippers] [-d <tage>]` | Pro Kanal seine Formate mit Posts, Aufrufen und Likes im Zeitraum (Standard 30 Tage), dazu `feed.withoutFormat`: veröffentlichte Posts ohne Format. `--app none` zeigt Kanäle ohne App |
-| `formats:create <name> [-d <beschreibung>]` | Format anlegen |
-| `formats:update <format> [--name <name>] [-d <beschreibung>]` | Format umbenennen oder Beschreibung ändern, was fehlt, bleibt. `-d ""` leert die Beschreibung |
+| `formats:show <format> [-d <1–365>] [--hit-threshold <n>]` | Alles zu einem Format, die eine Quelle dafür, wie es gemacht wird: Stammdaten (App, `kind`, `language`, `lifecycle`), `playbook` (Markdown), `spec`, `resources`, `summary` (Posts, Median, Hit-Rate im Zeitraum, Standard 30 Tage), `integrations` (Kanäle mit Status), `inspiration`, `logs`, `assets`, `referencePosts`, `posts` und `upcoming` (geplante Posts). `--hit-threshold` zählt Treffer ab so vielen Aufrufen statt `spec.hitThreshold` |
+| `formats:create <name> [Felder]` | Format anlegen, optional gleich mit den Feldern unten |
+| `formats:update <format> [--name <name>] [Felder] [--change-note <text>]` | Format ändern. Es geht nur an die API, was angegeben ist, der Rest bleibt (z. B. ändert `--playbook-file` nur das Playbook). `--change-note` begründet ein neues Playbook und landet als `RULE_CHANGE` im Log; ohne Notiz schreibt vibeschedule „Playbook aktualisiert“, außer beim ersten Playbook |
+| `formats:log <format> <text…> [-k learning\|rule_change\|test_result\|decision\|note] [--post-url <link>]` | Eintrag ins Log des Formats, Standard `learning`. `--post-url` verweist auf den Post, der es belegt |
+| `formats:log-delete <format> <log-id>` | Log-Eintrag löschen (ID aus `logs` von `formats:show`) |
+| `formats:asset-add <format> <datei\|url> [-l <name>] [-k reference\|overlay\|template\|other] [--no-upload]` | Datei an das Format hängen. Eine lokale Datei und eine fremde URL landen erst auf R2 (wie `upload`), ein Link auf `vibeschedule-media` bleibt, wie er ist. `--no-upload` speichert nur den Link (z. B. Drive-Ordner, CapCut-Vorlage). `-l` Standard: Dateiname |
+| `formats:asset-delete <format> <asset-id>` | Datei vom Format nehmen (ID aus `assets`) |
+| `formats:pin <format> <kanal-id> <post> [-n <notiz>]` | Veröffentlichten Post als Referenz anheften. `<post>` ist der Link oder die Plattform-ID, gesucht im Feed des Kanals. Derselbe Post noch einmal ersetzt die Notiz |
+| `formats:unpin <format> <ref-id>` | Referenz lösen (ID aus `referencePosts`) |
+| `formats:merge <quelle> <ziel>` | `<quelle>` geht in `<ziel>` auf: Posts, Formate von Hand geposteter Posts, Inspiration, Kanäle, Log, Dateien und Referenzen ziehen um, die Quelle wird gelöscht. Nicht rückgängig zu machen |
 | `formats:delete <format>` | Format löschen. Es verschwindet von allen Kanälen, Posts behalten ihren Bezug |
 | `formats:assign <format> <kanal-id> [--status active\|testing\|paused] [--note <text>] [--position <n>]` | Format auf einem Kanal laufen lassen oder Status, Notiz und Reihenfolge ändern. Neu zugewiesen ist der Status `active`, was fehlt, bleibt |
 | `formats:unassign <format> <kanal-id>` | Format von einem Kanal nehmen |
@@ -95,6 +103,22 @@ vibeschedule auth:check
 | `analytics:post <post-id>` | Statistiken eines veröffentlichten Posts |
 
 `<format>` und `<app>` nehmen die ID oder den Namen (Groß- und Kleinschreibung egal). `--user` filtert auf die Kanäle, für die dieser Nutzer zuständig ist (ID aus `users:list`), dazu die Kanäle der Clipper, die er betreut. `--no-clippers` lässt alle Kanäle weg, für die ein Clipper zuständig ist. `--only-clippers` zeigt nur diese Kanäle (Analytics nur für Clipper), mit `--user` die der betreuten Clipper (bei der ID eines Clippers die eigenen). Beides zusammen geht nicht.
+
+Felder von `formats:create` und `formats:update`:
+
+| Option | Bedeutung |
+| --- | --- |
+| `-d, --description <text>` | Beschreibung, `""` leert sie |
+| `--app <app\|none>` | App, für die das Format gemacht ist |
+| `--kind <photo\|video\|ugc\|none>` | Art der Posts |
+| `--language <code\|none>` | Sprache der Inhalte, z. B. `de` oder `en` |
+| `--lifecycle <idea\|testing\|active\|paused\|retired>` | Wo das Format insgesamt steht (pro Kanal gilt weiter der Status aus `formats:assign`). Ein anderer Stand als `retired` leert den Grund |
+| `--retired-reason <text>` | Warum eingestellt, `""` leert ihn |
+| `--playbook <markdown>` / `--playbook-file <datei.md>` | Wie das Format gemacht wird, als Markdown. Nur eins von beiden, `--playbook ""` leert es |
+| `--spec <json\|none>` | JSON-Objekt, ersetzt die bisherige Spec: `minSlides`, `maxSlides`, `ctaSlide`, `aiImages` (`allowed`, `forbidden`, `only`, `mixed`), `captionPattern`, `hitThreshold` (Aufrufe, ab denen ein Post ein Treffer ist), `checklist` (Liste von Texten) |
+| `--resources <json\|none>` | JSON-Array, ersetzt die bisherigen: `[{"label": "Skript", "value": "https://…", "kind": "script"}]` |
+
+Werte wie `photo` oder `retired` sind egal in Groß- und Kleinschreibung.
 
 Zuständige: Jeder Nutzer kann für Kanäle zuständig sein. Bei Admins und Team ist das nur eine Zuordnung zum Filtern. Ein Clipper sieht in der App nur seine Kanäle und postet sie von Hand, deshalb geht ein Kanal, den ein Clipper bekommt, auf „Nur manuell“. Wird der Clipper wieder entfernt, bleibt „Nur manuell“ stehen (`integrations:manual-only <kanal-id> --off` hebt es auf).
 
@@ -173,7 +197,7 @@ App, Formate und Zuständige für einen Kanal einrichten:
 ```bash
 vibeschedule apps:create "Recipe Manager"
 vibeschedule integrations:app <kanal-id> "Recipe Manager"
-vibeschedule formats:create "Storytime" -d "Hook, drei Slides, CTA"
+vibeschedule formats:create "Storytime" -d "Hook, drei Slides, CTA" --app "Recipe Manager" --kind photo --lifecycle testing
 vibeschedule formats:assign "Storytime" <kanal-id> --status testing --note "erste Woche"
 vibeschedule users:list
 vibeschedule integrations:users <kanal-id> max@vibelabs.to,<nutzer-id>
@@ -205,6 +229,18 @@ vibeschedule inspiration:update <id> -f "Storytime"
 vibeschedule formats:create "Fridge-Roast" -d "Kühlschrank zeigen, App bewertet die Reste"
 vibeschedule inspiration:update <id> -f "Fridge-Roast" -n "Hook aus Sekunde 1 übernehmen"
 vibeschedule inspiration:update <id> -s skipped -n "zu teuer zu drehen"
+```
+
+Ein Format als eine Quelle pflegen: Playbook aus einer Datei, Spec, Learnings, Vorlagen und Paradebeispiele, danach alles auf einmal lesen:
+
+```bash
+vibeschedule formats:update "Storytime" --playbook-file storytime.md --change-note "Hook höchstens 6 Wörter"
+vibeschedule formats:update "Storytime" --spec '{"minSlides": 4, "maxSlides": 6, "hitThreshold": 10000}'
+vibeschedule formats:log "Storytime" "Hook mit Zahl schlägt Frage, 3 von 4 Treffern" -k test_result
+vibeschedule formats:asset-add "Storytime" ./overlay.png -k overlay
+vibeschedule formats:pin "Storytime" <kanal-id> https://www.tiktok.com/@bulk108/photo/7701653959865355552 -n "perfekter Hook"
+vibeschedule formats:show "Storytime" -d 90
+vibeschedule formats:merge "Storytime v2" "Storytime"   # Doppeltes zusammenführen
 ```
 
 Weitere Vorlagen liegen in [examples/](examples/): `tiktok-video.json`, `youtube-video.json`, `multi-platform-post.json`.

@@ -3,6 +3,19 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { apiUrl, request, uploadFile, uploadPostMedia } from './api';
 import { channelQuery } from './filter';
+import {
+  addAsset,
+  addLog,
+  createFormat,
+  deleteAsset,
+  deleteLog,
+  formatId,
+  mergeFormats,
+  pinReference,
+  showFormat,
+  unpinReference,
+  updateFormat,
+} from './formats';
 import { buildPost } from './posts';
 import { idList, resolveId } from './resolve';
 
@@ -27,8 +40,56 @@ const onlyClippersOption = {
   default: false,
 } as const;
 
-const resolveFormat = async (value: string) =>
-  resolveId(value, await request('/formats'), 'Format');
+const api = { request, uploadFile, apiUrl };
+
+// formats:create and formats:update, only passed options go to the API
+const formatFieldOptions = {
+  description: {
+    alias: 'd',
+    describe: 'Beschreibung, "" leert sie',
+    type: 'string',
+  },
+  app: {
+    describe: 'App-ID oder Name, none entfernt sie',
+    type: 'string',
+  },
+  kind: {
+    describe: 'Art: photo, video, ugc, none entfernt sie',
+    type: 'string',
+  },
+  language: {
+    describe: 'Sprache der Inhalte, z. B. de oder en, none entfernt sie',
+    type: 'string',
+  },
+  lifecycle: {
+    describe: 'Stand: idea, testing, active, paused oder retired',
+    type: 'string',
+  },
+  'retired-reason': {
+    describe: 'Warum eingestellt, "" leert ihn',
+    type: 'string',
+  },
+  playbook: {
+    describe: 'Playbook als Markdown, "" leert es',
+    type: 'string',
+  },
+  'playbook-file': {
+    describe: 'Playbook aus einer Markdown-Datei (statt --playbook)',
+    type: 'string',
+  },
+  spec: {
+    describe:
+      'Spec als JSON-Objekt, z. B. {"minSlides":4,"maxSlides":6,"hitThreshold":10000}, ersetzt die bisherige, none leert sie',
+    type: 'string',
+  },
+  resources: {
+    describe:
+      'Ressourcen als JSON-Array [{"label","value","kind"}], ersetzt die bisherigen, none leert sie',
+    type: 'string',
+  },
+} as const;
+
+const resolveFormat = (value: string) => formatId(api, value);
 const resolveApp = async (value: string) =>
   resolveId(value, await request('/apps'), 'App');
 // users by ID or email, names need not be unique
@@ -1128,32 +1189,8 @@ yargs(hideBin(process.argv))
     }
   )
   .command(
-    'formats:create <name>',
-    'Format anlegen',
-    (y) =>
-      y
-        .positional('name', {
-          describe: 'Name des Formats',
-          type: 'string',
-          demandOption: true,
-        })
-        .option('description', {
-          alias: 'd',
-          describe: 'Beschreibung',
-          type: 'string',
-        }),
-    async (argv) => {
-      print(
-        await request('/formats', {
-          method: 'POST',
-          body: { name: argv.name, description: argv.description },
-        })
-      );
-    }
-  )
-  .command(
-    'formats:update <format>',
-    'Format umbenennen oder Beschreibung ändern',
+    'formats:show <format>',
+    'Alles zu einem Format: Playbook, Spec, Ressourcen, Kennzahlen, Kanäle, Log, Dateien, Referenzen, Posts',
     (y) =>
       y
         .positional('format', {
@@ -1161,38 +1198,71 @@ yargs(hideBin(process.argv))
           type: 'string',
           demandOption: true,
         })
-        .option('name', {
-          describe: 'Neuer Name',
-          type: 'string',
-        })
-        .option('description', {
+        .option('days', {
           alias: 'd',
-          describe: 'Neue Beschreibung, "" leert sie',
+          describe: 'Zeitraum der Kennzahlen und Posts in Tagen (1–365)',
+          type: 'number',
+          default: 30,
+        })
+        .option('hit-threshold', {
+          describe: 'Aufrufe, ab denen ein Post ein Treffer ist (Standard: spec.hitThreshold)',
+          type: 'number',
+        })
+        .example('$0 formats:show "Storytime" -d 90', 'Format mit den letzten 90 Tagen'),
+    async (argv) => {
+      print(await showFormat(api, argv.format, argv));
+    }
+  )
+  .command(
+    'formats:create <name>',
+    'Format anlegen, optional gleich mit App, Art, Playbook und Spec',
+    (y) =>
+      y
+        .positional('name', {
+          describe: 'Name des Formats',
+          type: 'string',
+          demandOption: true,
+        })
+        .options(formatFieldOptions)
+        .example(
+          '$0 formats:create "Storytime" -d "Hook, drei Slides, CTA" --app UBulk --kind photo --lifecycle testing --playbook-file storytime.md',
+          'Format mit Playbook anlegen'
+        ),
+    async (argv) => {
+      print(await createFormat(api, argv, resolveApp));
+    }
+  )
+  .command(
+    'formats:update <format>',
+    'Format ändern, nur die angegebenen Felder (der Rest bleibt)',
+    (y) =>
+      y
+        .positional('format', {
+          describe: 'Format-ID oder Name',
+          type: 'string',
+          demandOption: true,
+        })
+        .option('name', { describe: 'Neuer Name', type: 'string' })
+        .options(formatFieldOptions)
+        .option('change-note', {
+          describe:
+            'Warum sich das Playbook ändert, landet als Regeländerung (RULE_CHANGE) im Log. Nur mit --playbook oder --playbook-file',
           type: 'string',
         })
-        .check((argv) => {
-          if (argv.name === undefined && argv.description === undefined) {
-            throw new Error('--name oder --description fehlt.');
-          }
-          return true;
-        }),
+        .example(
+          '$0 formats:update "After-her" --playbook-file playbook.md --change-note "Hook kürzer"',
+          'Playbook ersetzen und begründen'
+        )
+        .example(
+          '$0 formats:update "After-her" --lifecycle retired --retired-reason "keine Treffer mehr"',
+          'Format einstellen'
+        )
+        .example(
+          `$0 formats:update "After-her" --spec '{"minSlides": 4, "maxSlides": 6, "hitThreshold": 10000}'`,
+          'Spec setzen (ersetzt die bisherige)'
+        ),
     async (argv) => {
-      const formats: {
-        id: string;
-        name: string;
-        description: string | null;
-      }[] = await request('/formats');
-      const id = resolveId(argv.format, formats, 'Format');
-      const current = formats.find((f) => f.id === id)!;
-      print(
-        await request(`/formats/${enc(id)}`, {
-          method: 'PUT',
-          body: {
-            name: argv.name ?? current.name,
-            description: argv.description ?? current.description,
-          },
-        })
-      );
+      print(await updateFormat(api, argv.format, argv, resolveApp));
     }
   )
   .command(
@@ -1284,6 +1354,212 @@ yargs(hideBin(process.argv))
           `/formats/${enc(formatId)}/integrations/${enc(argv.id)}`,
           { method: 'DELETE' }
         )
+      );
+    }
+  )
+  .command(
+    'formats:log <format> <body..>',
+    'Eintrag ins Log eines Formats: was wir gelernt, getestet oder entschieden haben',
+    (y) =>
+      y
+        .positional('format', {
+          describe: 'Format-ID oder Name',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('body', {
+          describe: 'Text des Eintrags',
+          type: 'string',
+          array: true,
+          demandOption: true,
+        })
+        .option('kind', {
+          alias: 'k',
+          describe: 'learning, rule_change, test_result, decision oder note',
+          type: 'string',
+          default: 'learning',
+        })
+        .option('post-url', {
+          describe: 'Link des Posts, auf den sich der Eintrag bezieht',
+          type: 'string',
+        })
+        .example(
+          '$0 formats:log "Storytime" "Hook mit Zahl schlägt Frage" -k test_result --post-url https://www.tiktok.com/@x/photo/77…',
+          'Testergebnis mit Beleg festhalten'
+        ),
+    async (argv) => {
+      print(
+        await addLog(api, argv.format, {
+          body: argv.body.map(String).join(' '),
+          kind: argv.kind,
+          postUrl: argv['post-url'],
+        })
+      );
+    }
+  )
+  .command(
+    'formats:log-delete <format> <log-id>',
+    'Log-Eintrag eines Formats löschen',
+    (y) =>
+      y
+        .positional('format', {
+          describe: 'Format-ID oder Name',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('log-id', {
+          describe: 'ID aus logs von formats:show',
+          type: 'string',
+          demandOption: true,
+        }),
+    async (argv) => {
+      print(await deleteLog(api, argv.format, argv['log-id']));
+    }
+  )
+  .command(
+    'formats:asset-add <format> <source>',
+    'Datei oder Link an ein Format hängen (Vorlage, Overlay, Referenz)',
+    (y) =>
+      y
+        .positional('format', {
+          describe: 'Format-ID oder Name',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('source', {
+          describe:
+            'Dateipfad oder URL. Dateien und fremde URLs landen erst auf R2, Links auf vibeschedule-media bleiben',
+          type: 'string',
+          demandOption: true,
+        })
+        .option('label', {
+          alias: 'l',
+          describe: 'Anzeigename, Standard: Dateiname',
+          type: 'string',
+        })
+        .option('kind', {
+          alias: 'k',
+          describe: 'reference, overlay, template oder other',
+          type: 'string',
+        })
+        .option('upload', {
+          describe: 'Fremde URLs auf R2 kopieren (--no-upload speichert nur den Link, z. B. einen Drive-Ordner)',
+          type: 'boolean',
+          default: true,
+        })
+        .example(
+          '$0 formats:asset-add "Storytime" ./overlay.png -k overlay',
+          'Overlay hochladen und anhängen'
+        )
+        .example(
+          '$0 formats:asset-add "Storytime" https://drive.google.com/drive/folders/… -l "Rohmaterial" --no-upload',
+          'Nur den Link speichern'
+        ),
+    async (argv) => {
+      print(await addAsset(api, argv.format, argv.source, argv));
+    }
+  )
+  .command(
+    'formats:asset-delete <format> <asset-id>',
+    'Datei von einem Format nehmen',
+    (y) =>
+      y
+        .positional('format', {
+          describe: 'Format-ID oder Name',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('asset-id', {
+          describe: 'ID aus assets von formats:show',
+          type: 'string',
+          demandOption: true,
+        }),
+    async (argv) => {
+      print(await deleteAsset(api, argv.format, argv['asset-id']));
+    }
+  )
+  .command(
+    'formats:pin <format> <channel-id> <post>',
+    'Veröffentlichten Post als Referenz an ein Format heften',
+    (y) =>
+      y
+        .positional('format', {
+          describe: 'Format-ID oder Name',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('channel-id', {
+          describe: 'Kanal-ID, auf dem der Post erschien',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('post', {
+          describe: 'Link des Posts oder Plattform-ID',
+          type: 'string',
+          demandOption: true,
+        })
+        .option('note', {
+          alias: 'n',
+          describe: 'Was an dem Post vorbildlich ist',
+          type: 'string',
+        })
+        .example(
+          '$0 formats:pin "Storytime" abc123 https://www.tiktok.com/@bulk108/photo/7701653959865355552 -n "perfekter Hook"',
+          'Paradebeispiel anheften'
+        ),
+    async (argv) => {
+      print(
+        await pinReference(
+          api,
+          argv.format,
+          argv['channel-id'],
+          argv.post,
+          argv.note
+        )
+      );
+    }
+  )
+  .command(
+    'formats:unpin <format> <ref-id>',
+    'Referenz-Post von einem Format lösen',
+    (y) =>
+      y
+        .positional('format', {
+          describe: 'Format-ID oder Name',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('ref-id', {
+          describe: 'ID aus referencePosts von formats:show',
+          type: 'string',
+          demandOption: true,
+        }),
+    async (argv) => {
+      print(await unpinReference(api, argv.format, argv['ref-id']));
+    }
+  )
+  .command(
+    'formats:merge <source-format> <target-format>',
+    'Format in ein anderes zusammenführen: Posts, Kanäle, Log, Dateien und Referenzen ziehen um, die Quelle wird gelöscht',
+    (y) =>
+      y
+        .positional('source-format', {
+          describe: 'Format, das aufgeht (ID oder Name)',
+          type: 'string',
+          demandOption: true,
+        })
+        .positional('target-format', {
+          describe: 'Format, das bleibt (ID oder Name)',
+          type: 'string',
+          demandOption: true,
+        })
+        .example(
+          '$0 formats:merge "Storytime v2" "Storytime"',
+          'Doppeltes Format zusammenführen'
+        ),
+    async (argv) => {
+      print(
+        await mergeFormats(api, argv['source-format'], argv['target-format'])
       );
     }
   )
