@@ -9,11 +9,11 @@ datasource db {
 }
 
 model Organization {
-  id                  String               @id @default(uuid())
+  id                  String                @id @default(uuid())
   name                String
   apiKey              String?
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
   apps                App[]
   formats             Format[]
   integrations        Integration[]
@@ -25,6 +25,9 @@ model Organization {
   clipperAccounts     ClipperAccount[]
   clipperTasks        ClipperTask[]
   inspirationLinks    InspirationLink[]
+  formatLogs          FormatLog[]
+  formatAssets        FormatAsset[]
+  formatReferences    FormatReferencePost[]
 
   @@index([apiKey])
 }
@@ -46,6 +49,7 @@ model User {
   channels         UserIntegration[]
   clipperAccounts  ClipperAccount[]
   inspirationLinks InspirationLink[]
+  formatLogs       FormatLog[]
 }
 
 model UserOrganization {
@@ -125,27 +129,129 @@ model App {
   integrations    Integration[]
   inspiration     InspirationLink[]
   clipperAccounts ClipperAccount[]
+  formats         Format[]
 
   @@unique([orgId, name, deletedAt])
   @@map("Customer")
 }
 
 /// A content format (e.g. "Lockscreen-Story"). Runs on channels via
-/// IntegrationFormat; a post can name the format it belongs to.
+/// IntegrationFormat; a post can name the format it belongs to. The single
+/// source of truth for how the format is made: playbook, spec, resources,
+/// assets, reference posts and the log of what was learned.
 model Format {
-  id           String              @id @default(cuid())
-  orgId        String
-  name         String
-  description  String?
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
-  deletedAt    DateTime?
-  organization Organization        @relation(fields: [orgId], references: [id])
-  integrations IntegrationFormat[]
-  posts        Post[]
-  feedPosts    FeedPostFormat[]
-  inspiration  InspirationLink[]
+  id                String                @id @default(cuid())
+  orgId             String
+  name              String
+  description       String?
+  /// the app the format is made for, null for formats of several apps
+  appId             String?
+  kind              FormatKind?
+  /// content language, lowercase (de, en …)
+  language          String?
+  lifecycle         FormatLifecycle       @default(ACTIVE)
+  retiredReason     String?
+  /// how to make it, Markdown
+  playbook          String?
+  playbookUpdatedAt DateTime?
+  /// slides, CTA, AI images, hit threshold … (helpers/formats/format.metrics.ts FormatSpec)
+  spec              Json?
+  /// scripts, folders, prompts, links (FormatResource[])
+  resources         Json?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  deletedAt         DateTime?
+  organization      Organization          @relation(fields: [orgId], references: [id])
+  app               App?                  @relation(fields: [appId], references: [id], onDelete: SetNull)
+  integrations      IntegrationFormat[]
+  posts             Post[]
+  feedPosts         FeedPostFormat[]
+  inspiration       InspirationLink[]
+  logs              FormatLog[]
+  assets            FormatAsset[]
+  referencePosts    FormatReferencePost[]
 
+  @@index([orgId])
+  @@index([appId])
+}
+
+enum FormatKind {
+  PHOTO
+  VIDEO
+  UGC
+}
+
+/// where a format stands overall; FormatStatus is per channel
+enum FormatLifecycle {
+  IDEA
+  TESTING
+  ACTIVE
+  PAUSED
+  RETIRED
+}
+
+enum FormatLogKind {
+  LEARNING
+  RULE_CHANGE
+  TEST_RESULT
+  DECISION
+  NOTE
+}
+
+/// What the team learned or decided about a format, newest first.
+model FormatLog {
+  id           String        @id @default(cuid())
+  orgId        String
+  formatId     String
+  kind         FormatLogKind @default(LEARNING)
+  body         String
+  /// the post it is about, if any
+  postUrl      String?
+  /// null for entries from the public API or the system
+  authorId     String?
+  createdAt    DateTime      @default(now())
+  organization Organization  @relation(fields: [orgId], references: [id])
+  format       Format        @relation(fields: [formatId], references: [id], onDelete: Cascade)
+  author       User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([formatId, createdAt])
+  @@index([orgId])
+}
+
+/// A file or folder a format is made with (template, overlay, font …).
+model FormatAsset {
+  id           String       @id @default(cuid())
+  orgId        String
+  formatId     String
+  label        String
+  /// R2 URL, link or path in the shared drive
+  path         String
+  kind         String?
+  position     Int          @default(0)
+  createdAt    DateTime     @default(now())
+  organization Organization @relation(fields: [orgId], references: [id])
+  format       Format       @relation(fields: [formatId], references: [id], onDelete: Cascade)
+
+  @@index([formatId])
+  @@index([orgId])
+}
+
+/// A published post pinned as the example of a format, keyed like
+/// FeedPostFormat by channel and platform_post_id.
+model FormatReferencePost {
+  id             String       @id @default(cuid())
+  orgId          String
+  formatId       String
+  integrationId  String
+  platformPostId String
+  note           String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [orgId], references: [id])
+  format         Format       @relation(fields: [formatId], references: [id], onDelete: Cascade)
+  integration    Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([formatId, integrationId, platformPostId])
+  @@index([formatId])
   @@index([orgId])
 }
 
@@ -276,7 +382,7 @@ model InspirationLink {
 /// A Post for Me social account. internalId is the PfM account id (spc_...),
 /// providerIdentifier the PfM platform.
 model Integration {
-  id                 String              @id @default(cuid())
+  id                 String                @id @default(cuid())
   internalId         String
   organizationId     String
   name               String
@@ -292,26 +398,27 @@ model Integration {
   /// only knows them from the moment of connecting, leaves them alone
   profileSetAt       DateTime?
   providerIdentifier String
-  disabled           Boolean             @default(false)
+  disabled           Boolean               @default(false)
   deletedAt          DateTime?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime?           @updatedAt
-  postingTimes       String              @default("[{\"time\":120}, {\"time\":400}, {\"time\":700}]")
-  appId              String?             @map("customerId")
-  additionalSettings String?             @default("[]")
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime?             @updatedAt
+  postingTimes       String                @default("[{\"time\":120}, {\"time\":400}, {\"time\":700}]")
+  appId              String?               @map("customerId")
+  additionalSettings String?               @default("[]")
   /// nothing of this channel ever goes to PfM, people post it themselves
-  manualOnly         Boolean             @default(false)
+  manualOnly         Boolean               @default(false)
   /// what a clipper earns for this account per month, in cents; null: not paid
   clipFeeCents       Int?
   /// posts a clipper owes per day on this account
-  clipPostsPerDay    Int                 @default(1)
-  app                App?                @relation(fields: [appId], references: [id])
-  organization       Organization        @relation(fields: [organizationId], references: [id])
+  clipPostsPerDay    Int                   @default(1)
+  app                App?                  @relation(fields: [appId], references: [id])
+  organization       Organization          @relation(fields: [organizationId], references: [id])
   posts              Post[]
   formats            IntegrationFormat[]
   feedFormats        FeedPostFormat[]
   feedMedia          FeedPostMedia[]
   offlineFeed        OfflineFeedPost[]
+  formatReferences   FormatReferencePost[]
   users              UserIntegration[]
   clipperAccount     ClipperAccount?
 
