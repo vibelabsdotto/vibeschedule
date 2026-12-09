@@ -43,10 +43,10 @@ import {
   FormatStatus,
 } from '@vibeschedule/frontend/components/formats/formats.data';
 import {
+  analyticsHref,
   StatusBadge,
   statusLabelKey,
 } from '@vibeschedule/frontend/components/formats/formats.ui';
-import { analyticsHref } from '@vibeschedule/frontend/components/formats/account.card';
 import { ConfirmDelete } from '@vibeschedule/frontend/components/formats/formats.sheets';
 import {
   FormatDetail,
@@ -221,7 +221,12 @@ const ChannelCard = ({
               >
                 {t('cancel')}
               </Button>
-              <Button type="submit" size="sm" className="h-9 md:h-7" disabled={busy}>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 md:h-7"
+                disabled={busy}
+              >
                 {busy ? <Spinner data-icon="inline-start" /> : null}
                 {t('save')}
               </Button>
@@ -334,8 +339,7 @@ const AssignDialog = ({
     .sort(
       (a, b) =>
         Number(b.app?.id === format.app?.id) -
-          Number(a.app?.id === format.app?.id) ||
-        a.name.localeCompare(b.name)
+          Number(a.app?.id === format.app?.id) || a.name.localeCompare(b.name)
     );
 
   const pick = async (id: string) => {

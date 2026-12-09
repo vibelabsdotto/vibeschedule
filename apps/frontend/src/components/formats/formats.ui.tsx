@@ -9,6 +9,9 @@ import {
   FormatStatus,
 } from '@vibeschedule/frontend/components/formats/formats.data';
 
+export const analyticsHref = (channelId: string, days: number) =>
+  `/analytics?account=${encodeURIComponent(channelId)}&days=${days}`;
+
 export const statusLabelKey: Record<FormatStatus, string> = {
   ACTIVE: 'formats_status_active',
   TESTING: 'formats_status_testing',

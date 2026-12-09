@@ -2,7 +2,14 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BoxesIcon, LayersIcon, PlusIcon, UsersIcon } from 'lucide-react';
+import {
+  BoxesIcon,
+  LayersIcon,
+  PlusIcon,
+  SearchIcon,
+  UsersIcon,
+  XIcon,
+} from 'lucide-react';
 import { useT } from '@vibeschedule/react/translation/get.transation.service.client';
 import {
   PageBody,
@@ -12,7 +19,6 @@ import {
   Button,
   buttonVariants,
 } from '@vibeschedule/frontend/components/ui/button';
-import { Skeleton } from '@vibeschedule/frontend/components/ui/skeleton';
 import {
   Alert,
   AlertAction,
@@ -27,6 +33,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@vibeschedule/frontend/components/ui/empty';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@vibeschedule/frontend/components/ui/input-group';
 import {
   Select,
   SelectContent,
@@ -47,7 +59,6 @@ import {
   FORMAT_KINDS,
   FORMAT_LIFECYCLES,
   FormatKind,
-  FormatLifecycle,
   OverviewChannel,
   PERIODS,
   useApps,
@@ -58,8 +69,32 @@ import {
   kindLabelKey,
   lifecycleLabelKey,
 } from '@vibeschedule/frontend/components/formats/formats.ui';
-import { AccountCard } from '@vibeschedule/frontend/components/formats/account.card';
-import { FormatCard } from '@vibeschedule/frontend/components/formats/format.card';
+import {
+  accountRows,
+  formatMatches,
+  formatRows,
+  FormatTableRow,
+  GroupBy,
+  groupByApp,
+  LifecycleFilter,
+  nextSort,
+  parseGroupBy,
+  parseSort,
+  scopeFormats,
+  searchMatches,
+  serializeSort,
+  Sort,
+  sortRows,
+} from '@vibeschedule/frontend/components/formats/formats.rows';
+import {
+  AccountEmptyRow,
+  AccountGroupHeader,
+  AppGroupHeader,
+  FormatsTable,
+  FormatsTableActions,
+  TableGroup,
+  TableSkeleton,
+} from '@vibeschedule/frontend/components/formats/formats.table';
 import {
   AppsSheet,
   AssignSheet,
@@ -70,17 +105,6 @@ import {
 } from '@vibeschedule/frontend/components/formats/formats.sheets';
 
 const ALL = 'all';
-type View = 'accounts' | 'formats';
-
-/** the lifecycle filter: `current` (default) is ACTIVE and TESTING only */
-type LifecycleFilter = 'current' | 'all' | FormatLifecycle;
-const CURRENT: FormatLifecycle[] = ['ACTIVE', 'TESTING'];
-
-const lifecycleMatches = (filter: LifecycleFilter, format: Format) =>
-  filter === 'all' ||
-  (filter === 'current'
-    ? CURRENT.includes(format.lifecycle)
-    : format.lifecycle === filter);
 
 const channelRef = (channel: OverviewChannel) => ({
   id: channel.id,
@@ -95,7 +119,8 @@ const FILTER_KEYS = [
   'user',
   'clippers',
   'days',
-  'view',
+  'group',
+  'sort',
   'kind',
   'lang',
   'life',
@@ -115,7 +140,8 @@ const useQueryState = () => {
     user: params.get('user'),
     clippers: params.get('clippers'),
     days: PERIODS.includes(days) ? days : 30,
-    view: (params.get('view') === 'formats' ? 'formats' : 'accounts') as View,
+    group: parseGroupBy(params.get('group')),
+    sort: parseSort(params.get('sort')),
     kind: FORMAT_KINDS.find((k) => k === kind) || null,
     lang: params.get('lang'),
     life: (life === 'all' || FORMAT_LIFECYCLES.some((l) => l === life)
@@ -126,8 +152,9 @@ const useQueryState = () => {
     setClippers: (clippers: string | null) => setParams({ clippers }),
     setDays: (value: number) =>
       setParams({ days: value === 30 ? null : String(value) }),
-    setView: (view: View) =>
-      setParams({ view: view === 'accounts' ? null : view }),
+    setGroup: (value: GroupBy) =>
+      setParams({ group: value === 'none' ? null : value }),
+    setSort: (value: Sort) => setParams({ sort: serializeSort(value) }),
     setKind: (value: FormatKind | null) => setParams({ kind: value }),
     setLang: (value: string | null) => setParams({ lang: value }),
     setLife: (value: LifecycleFilter) =>
@@ -135,36 +162,6 @@ const useQueryState = () => {
     showAllFormats: () => setParams({ kind: null, lang: null, life: 'all' }),
   };
 };
-
-const LoadingGrid = () => (
-  <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-    {Array.from({ length: 4 }, (_, i) => (
-      <Skeleton key={i} className="h-56 rounded-xl" />
-    ))}
-  </div>
-);
-
-const Section = ({
-  title,
-  count,
-  children,
-}: {
-  title?: string;
-  count?: string;
-  children: React.ReactNode;
-}) => (
-  <section className="flex flex-col gap-3">
-    {title ? (
-      <h2 className="text-sm font-semibold">
-        {title}{' '}
-        <span className="font-normal text-muted-foreground tabular-nums">
-          · {count}
-        </span>
-      </h2>
-    ) : null}
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">{children}</div>
-  </section>
-);
 
 const FilterSelect = ({
   value,
@@ -208,7 +205,8 @@ export const FormatsPage = () => {
     user,
     clippers,
     days,
-    view,
+    group,
+    sort,
     kind,
     lang,
     life,
@@ -216,7 +214,8 @@ export const FormatsPage = () => {
     setUser,
     setClippers,
     setDays,
-    setView,
+    setGroup,
+    setSort,
     setKind,
     setLang,
     setLife,
@@ -226,7 +225,9 @@ export const FormatsPage = () => {
   const { data: formats } = useFormats();
   const overview = useOverview(app, user, clippers, days, ready);
   const channels = overview.data?.channels;
+  const summaries = overview.data?.formatSummaries;
 
+  const [query, setQuery] = useState('');
   const [formatSheet, setFormatSheet] = useState<FormatSheetState | null>(null);
   const [assignSheet, setAssignSheet] = useState<AssignSheetState | null>(null);
   const [appsOpen, setAppsOpen] = useState(false);
@@ -273,25 +274,29 @@ export const FormatsPage = () => {
       label: t(lifecycleLabelKey[l]),
     })),
   ];
+  const groupItems: { value: GroupBy; label: string }[] = [
+    { value: 'none', label: t('formats_table_group_none') },
+    { value: 'app', label: t('formats_table_group_app') },
+    { value: 'account', label: t('formats_table_group_account') },
+  ];
 
-  // "Alle": one section per app, accounts without an app last
-  const groups = useMemo(() => {
+  const formatsById = useMemo(
+    () => new Map((formats || []).map((f) => [f.id, f])),
+    [formats]
+  );
+
+  // grouped by account: per app, accounts without an app last
+  const orderedChannels = useMemo(() => {
     if (!channels) return [];
-    if (app) return [{ key: app, title: undefined, channels }];
-    const byApp = (apps || []).map((a) => ({
-      key: a.id,
-      title: a.name as string | undefined,
-      channels: channels.filter((c) => c.app?.id === a.id),
-    }));
+    if (app) return channels;
+    const appIds = new Set((apps || []).map((a) => a.id));
     return [
-      ...byApp,
-      {
-        key: NO_APP,
-        title: t('formats_no_app') as string | undefined,
-        channels: channels.filter((c) => !c.app),
-      },
-    ].filter((g) => g.channels.length);
-  }, [channels, apps, app, t]);
+      ...(apps || []).flatMap((a) =>
+        channels.filter((c) => c.app?.id === a.id)
+      ),
+      ...channels.filter((c) => !c.app || !appIds.has(c.app.id)),
+    ];
+  }, [channels, apps, app]);
 
   // a new format is made for the app the page shows
   const createState: FormatSheetState = {
@@ -302,125 +307,148 @@ export const FormatsPage = () => {
   const openAssign = (channel: OverviewChannel, formatId?: string) =>
     setAssignSheet({ channel: channelRef(channel), formatId });
 
+  const tableActions: FormatsTableActions = {
+    onEdit: (formatId) => setFormatSheet({ mode: 'edit', formatId }),
+    onMerge: setMergeTarget,
+    onEditAssignment: (channel, formatId) => openAssign(channel, formatId),
+    onAddToAccount: (channel, formatId) =>
+      setAssignSheet({
+        channel: channelRef(channel),
+        presetFormatId: formatId,
+      }),
+  };
+
   const noApps = apps && !apps.length;
   const noFormats = formats && !formats.length;
 
   const filterBar = (
-    <div className="flex flex-wrap items-center gap-2">
-      <ToggleGroup
-        value={[app || ALL]}
-        onValueChange={(v) =>
-          v.length && setApp(v[0] === ALL ? null : String(v[0]))
-        }
-        variant="outline"
-        spacing={0}
-        className="max-md:hidden"
-        aria-label={t('formats_filter_app')}
-      >
-        {appItems.map((item) => (
-          <ToggleGroupItem
-            key={item.value}
-            value={item.value}
-            className="h-8 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
-          >
-            {item.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <Select
-        value={app || ALL}
-        items={appItems}
-        onValueChange={(v) => setApp(!v || v === ALL ? null : String(v))}
-      >
-        <SelectTrigger
-          className="min-w-0 flex-1 data-[size=default]:h-10 md:hidden"
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup
+          value={[app || ALL]}
+          onValueChange={(v) =>
+            v.length && setApp(v[0] === ALL ? null : String(v[0]))
+          }
+          variant="outline"
+          spacing={0}
+          className="max-md:hidden"
           aria-label={t('formats_filter_app')}
         >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {appItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <ResponsibleFilter
-        value={user}
-        onChange={setUser}
-        clippers={clippers}
-        onClippersChange={setClippers}
-        className="data-[size=default]:h-10 max-md:min-w-0 max-md:flex-1 md:data-[size=default]:h-8"
-      />
-      <Select
-        value={String(days)}
-        items={periodItems}
-        onValueChange={(v) => v && setDays(Number(v))}
-      >
-        <SelectTrigger
-          className="data-[size=default]:h-10 max-md:basis-full md:data-[size=default]:h-8"
-          aria-label={t('formats_period')}
+          {appItems.map((item) => (
+            <ToggleGroupItem
+              key={item.value}
+              value={item.value}
+              className="h-8 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+            >
+              {item.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <Select
+          value={app || ALL}
+          items={appItems}
+          onValueChange={(v) => setApp(!v || v === ALL ? null : String(v))}
         >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {periodItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      {view === 'formats' ? (
-        <>
-          <FilterSelect
-            value={kind || ALL}
-            items={kindItems}
-            label={t('formats_ssot_filter_kind')}
-            onChange={(v) => setKind(v === ALL ? null : (v as FormatKind))}
-          />
-          <FilterSelect
-            value={lang || ALL}
-            items={languageItems}
-            label={t('formats_ssot_filter_language')}
-            onChange={(v) => setLang(v === ALL ? null : v)}
-          />
-          <FilterSelect
-            value={life}
-            items={lifecycleItems}
-            label={t('formats_ssot_filter_lifecycle')}
-            onChange={(v) => setLife(v as LifecycleFilter)}
-          />
-        </>
-      ) : null}
-      <ToggleGroup
-        value={[view]}
-        onValueChange={(v) => v.length && setView(v[0] as View)}
-        variant="outline"
-        spacing={0}
-        className="md:ml-auto max-md:w-full"
-        aria-label={t('formats_view')}
-      >
-        <ToggleGroupItem
-          value="accounts"
-          className="h-10 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground max-md:flex-1 md:h-8"
+          <SelectTrigger
+            className="min-w-0 flex-1 data-[size=default]:h-10 md:hidden"
+            aria-label={t('formats_filter_app')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {appItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <ResponsibleFilter
+          value={user}
+          onChange={setUser}
+          clippers={clippers}
+          onClippersChange={setClippers}
+          className="data-[size=default]:h-10 max-md:min-w-0 max-md:flex-1 md:data-[size=default]:h-8"
+        />
+        <Select
+          value={String(days)}
+          items={periodItems}
+          onValueChange={(v) => v && setDays(Number(v))}
         >
-          <UsersIcon data-icon="inline-start" />
-          {t('formats_view_accounts')}
-        </ToggleGroupItem>
-        <ToggleGroupItem
-          value="formats"
-          className="h-10 px-3 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground max-md:flex-1 md:h-8"
-        >
-          <LayersIcon data-icon="inline-start" />
-          {t('formats_view_formats')}
-        </ToggleGroupItem>
-      </ToggleGroup>
+          <SelectTrigger
+            className="data-[size=default]:h-10 max-md:basis-full md:data-[size=default]:h-8"
+            aria-label={t('formats_period')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {periodItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <InputGroup className="h-10 max-md:basis-full md:h-8 md:w-64">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+            placeholder={t('formats_table_search')}
+            aria-label={t('formats_table_search')}
+          />
+          {query ? (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label={t('formats_table_search_clear')}
+                onClick={() => setQuery('')}
+              >
+                <XIcon />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        <FilterSelect
+          value={kind || ALL}
+          items={kindItems}
+          label={t('formats_ssot_filter_kind')}
+          onChange={(v) => setKind(v === ALL ? null : (v as FormatKind))}
+        />
+        <FilterSelect
+          value={lang || ALL}
+          items={languageItems}
+          label={t('formats_ssot_filter_language')}
+          onChange={(v) => setLang(v === ALL ? null : v)}
+        />
+        <FilterSelect
+          value={life}
+          items={lifecycleItems}
+          label={t('formats_ssot_filter_lifecycle')}
+          onChange={(v) => setLife(v as LifecycleFilter)}
+        />
+        <div className="flex items-center gap-2 max-md:basis-full md:ml-auto">
+          <span className="text-xs text-muted-foreground max-md:hidden">
+            {t('formats_table_group')}
+          </span>
+          <FilterSelect
+            value={group}
+            items={groupItems}
+            label={t('formats_table_group')}
+            onChange={(v) => setGroup(v as GroupBy)}
+          />
+        </div>
+      </div>
     </div>
   );
 
@@ -470,7 +498,7 @@ export const FormatsPage = () => {
         </Empty>
       );
     }
-    if (!channels) return <LoadingGrid />;
+    if (!channels || !formats) return <TableSkeleton />;
     if (!channels.length) {
       return app || user ? (
         <Empty className="border border-dashed">
@@ -508,135 +536,189 @@ export const FormatsPage = () => {
         </Empty>
       );
     }
+    if (!formats.length && group !== 'account') {
+      return (
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LayersIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t('formats_hint_formats_title')}</EmptyTitle>
+            <EmptyDescription>
+              {t('formats_hint_formats_description')}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={() => setFormatSheet(createState)}>
+              <PlusIcon data-icon="inline-start" />
+              {t('formats_new_title')}
+            </Button>
+          </EmptyContent>
+        </Empty>
+      );
+    }
 
-    if (view === 'formats') {
-      if (!formats) return <LoadingGrid />;
-      if (!formats.length) {
-        return (
+    const filters = { kind, lang, life };
+    // with an app or person filter, formats of other accounts are only noise
+    const { shown, idle, hidden } = scopeFormats({
+      formats,
+      channels,
+      app,
+      narrowed: !!app || !!user,
+      filters,
+      noApp: NO_APP,
+    });
+    const found = (row: FormatTableRow) => searchMatches(row, query);
+
+    let groups: TableGroup[];
+    if (group === 'account') {
+      groups = orderedChannels.flatMap((channel) => {
+        const rows = sortRows(
+          accountRows(
+            channel,
+            formatsById,
+            summaries,
+            (f) => !f || formatMatches(filters, f)
+          ).filter(found),
+          sort
+        );
+        // an account without formats offers to assign one, unless searching
+        const bare = !channel.formats.length && !query.trim();
+        if (!rows.length && !bare) return [];
+        return [
+          {
+            key: channel.id,
+            header: (
+              <AccountGroupHeader
+                channel={channel}
+                days={overview.data!.days}
+                showApp={!app}
+                onAssign={() => openAssign(channel)}
+                onManageApp={() => setAppsOpen(true)}
+              />
+            ),
+            rows,
+            empty: bare ? (
+              <AccountEmptyRow onAssign={() => openAssign(channel)} />
+            ) : undefined,
+          },
+        ];
+      });
+    } else {
+      const rows = sortRows(
+        formatRows(shown, channels, summaries).filter(found),
+        sort
+      );
+      groups =
+        group === 'app'
+          ? groupByApp(rows, apps || [], NO_APP).map((g) => ({
+              key: g.key,
+              header: (
+                <AppGroupHeader
+                  title={g.title ?? t('formats_no_app')}
+                  count={g.rows.length}
+                />
+              ),
+              rows: g.rows,
+            }))
+          : [{ key: 'all', rows }];
+    }
+    const total = groups.reduce((sum, g) => sum + g.rows.length, 0);
+    const empty = !groups.some((g) => g.rows.length || g.empty);
+
+    return (
+      <div className="flex flex-col gap-3">
+        {!empty ? (
+          <FormatsTable
+            groups={groups}
+            showApp={!app && group === 'none'}
+            perAccount={group === 'account'}
+            sort={sort}
+            onSort={(key) => setSort(nextSort(sort, key))}
+            channels={channels}
+            days={overview.data!.days}
+            actions={tableActions}
+          />
+        ) : query.trim() ? (
+          <Empty className="border border-dashed">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <SearchIcon />
+              </EmptyMedia>
+              <EmptyTitle>
+                {t('formats_table_search_empty_title', { query: query.trim() })}
+              </EmptyTitle>
+              <EmptyDescription>
+                {t('formats_table_search_empty_description')}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button variant="outline" onClick={() => setQuery('')}>
+                {t('formats_table_search_clear')}
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : hidden > 0 ? (
           <Empty className="border border-dashed">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <LayersIcon />
               </EmptyMedia>
-              <EmptyTitle>{t('formats_hint_formats_title')}</EmptyTitle>
+              <EmptyTitle>{t('formats_ssot_empty_filter_title')}</EmptyTitle>
               <EmptyDescription>
-                {t('formats_hint_formats_description')}
+                {t('formats_ssot_empty_filter_description')}
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button onClick={() => setFormatSheet(createState)}>
-                <PlusIcon data-icon="inline-start" />
-                {t('formats_new_title')}
+              <Button variant="outline" onClick={showAllFormats}>
+                {t('formats_ssot_show_all')}
               </Button>
             </EmptyContent>
           </Empty>
-        );
-      }
-      const runsHere = (id: string) =>
-        channels.some((c) => c.formats.some((f) => f.formatId === id));
-      // a format made for the app belongs to it even before it runs anywhere
-      const belongsHere = (format: Format) =>
-        runsHere(format.id) || (!!app && format.appId === app);
-      const matching = formats.filter(
-        (f) =>
-          (!kind || f.kind === kind) &&
-          (!lang || f.language === lang) &&
-          lifecycleMatches(life, f)
-      );
-      const hidden = formats.length - matching.length;
-      // with a filter, formats of other accounts would only be noise
-      const narrowed = !!app || !!user;
-      const shown = narrowed ? matching.filter(belongsHere) : matching;
-      // idle: could run here but does not; formats of another app stay out
-      const idle = narrowed
-        ? matching.filter(
-            (f) =>
-              !belongsHere(f) &&
-              (!app || app === NO_APP || !f.appId || f.appId === app)
-          )
-        : [];
-      return (
-        <div className="flex flex-col gap-6">
-          {!shown.length && hidden > 0 ? (
-            <Empty className="border border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <LayersIcon />
-                </EmptyMedia>
-                <EmptyTitle>{t('formats_ssot_empty_filter_title')}</EmptyTitle>
-                <EmptyDescription>
-                  {t('formats_ssot_empty_filter_description')}
-                </EmptyDescription>
-              </EmptyHeader>
+        ) : (
+          <Empty className="border border-dashed">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <LayersIcon />
+              </EmptyMedia>
+              <EmptyTitle>{t('formats_empty_view_title')}</EmptyTitle>
+              <EmptyDescription>
+                {t('formats_empty_view_description')}
+              </EmptyDescription>
+            </EmptyHeader>
+            {group !== 'account' ? (
               <EmptyContent>
-                <Button variant="outline" onClick={showAllFormats}>
-                  {t('formats_ssot_show_all')}
+                <Button variant="outline" onClick={() => setGroup('account')}>
+                  {t('formats_table_group_account')}
                 </Button>
               </EmptyContent>
-            </Empty>
-          ) : !shown.length ? (
-            <Empty className="border border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <LayersIcon />
-                </EmptyMedia>
-                <EmptyTitle>{t('formats_empty_view_title')}</EmptyTitle>
-                <EmptyDescription>
-                  {t('formats_empty_view_description')}
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button variant="outline" onClick={() => setView('accounts')}>
-                  {t('formats_view_accounts')}
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <Section>
-              {shown.map((format) => (
-                <FormatCard
-                  key={format.id}
-                  format={format}
-                  channels={channels}
-                  days={days}
-                  showApp={!app}
-                  summary={overview.data?.formatSummaries?.[format.id]}
-                  onEdit={() =>
-                    setFormatSheet({ mode: 'edit', formatId: format.id })
-                  }
-                  onMerge={() => setMergeTarget(format)}
-                  onEditAssignment={(channel) => openAssign(channel, format.id)}
-                  onAssign={(channel) =>
-                    setAssignSheet({
-                      channel: channelRef(channel),
-                      presetFormatId: format.id,
-                    })
-                  }
-                />
-              ))}
-            </Section>
-          )}
-          {idle.length ? (
-            <p className="text-sm text-muted-foreground">
+            ) : null}
+          </Empty>
+        )}
+        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {!empty ? (
+            <p className="tabular-nums">
+              {t('formats_table_count', { count: total })}
+            </p>
+          ) : null}
+          {idle.length && group !== 'account' ? (
+            <p>
               {t('formats_idle_in_app', { count: idle.length })}{' '}
               {idle.map((f, i) => (
                 <span key={f.id}>
                   {i ? ', ' : ''}
-                  <button
-                    type="button"
+                  <Link
+                    href={`/formats/${f.id}`}
                     className="underline-offset-4 hover:underline"
-                    onClick={() =>
-                      setFormatSheet({ mode: 'edit', formatId: f.id })
-                    }
                   >
                     {f.name}
-                  </button>
+                  </Link>
                 </span>
               ))}
             </p>
           ) : null}
-          {hidden > 0 && shown.length ? (
-            <p className="text-sm text-muted-foreground">
+          {hidden > 0 && !empty ? (
+            <p>
               {t('formats_ssot_hidden_by_filter', { count: hidden })}{' '}
               <button
                 type="button"
@@ -648,32 +730,6 @@ export const FormatsPage = () => {
             </p>
           ) : null}
         </div>
-      );
-    }
-
-    return (
-      <div className="flex flex-col gap-8">
-        {groups.map((group) => (
-          <Section
-            key={group.key}
-            title={group.title}
-            count={t('formats_accounts_count', {
-              count: group.channels.length,
-            })}
-          >
-            {group.channels.map((channel) => (
-              <AccountCard
-                key={channel.id}
-                channel={channel}
-                days={overview.data!.days}
-                showApp={false}
-                onAssign={() => openAssign(channel)}
-                onEditAssignment={(formatId) => openAssign(channel, formatId)}
-                onManageApp={() => setAppsOpen(true)}
-              />
-            ))}
-          </Section>
-        ))}
       </div>
     );
   };

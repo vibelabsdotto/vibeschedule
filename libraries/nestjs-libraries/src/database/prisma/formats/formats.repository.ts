@@ -26,6 +26,7 @@ const formatSelect = {
   retiredReason: true,
   playbook: true,
   playbookUpdatedAt: true,
+  updatedAt: true,
   spec: true,
   resources: true,
   _count: {
