@@ -43,12 +43,21 @@ import { NO_APP } from '@vibeschedule/helpers/channels/channel.filter';
 import { usePersistedFilters } from '@vibeschedule/frontend/lib/use-persisted-filters';
 import { ResponsibleFilter } from '@vibeschedule/frontend/components/team/responsible';
 import {
+  Format,
+  FORMAT_KINDS,
+  FORMAT_LIFECYCLES,
+  FormatKind,
+  FormatLifecycle,
   OverviewChannel,
   PERIODS,
   useApps,
   useFormats,
   useOverview,
 } from '@vibeschedule/frontend/components/formats/formats.data';
+import {
+  kindLabelKey,
+  lifecycleLabelKey,
+} from '@vibeschedule/frontend/components/formats/formats.ui';
 import { AccountCard } from '@vibeschedule/frontend/components/formats/account.card';
 import { FormatCard } from '@vibeschedule/frontend/components/formats/format.card';
 import {
@@ -57,10 +66,21 @@ import {
   AssignSheetState,
   FormatSheet,
   FormatSheetState,
+  MergeFormatDialog,
 } from '@vibeschedule/frontend/components/formats/formats.sheets';
 
 const ALL = 'all';
 type View = 'accounts' | 'formats';
+
+/** the lifecycle filter: `current` (default) is ACTIVE and TESTING only */
+type LifecycleFilter = 'current' | 'all' | FormatLifecycle;
+const CURRENT: FormatLifecycle[] = ['ACTIVE', 'TESTING'];
+
+const lifecycleMatches = (filter: LifecycleFilter, format: Format) =>
+  filter === 'all' ||
+  (filter === 'current'
+    ? CURRENT.includes(format.lifecycle)
+    : format.lifecycle === filter);
 
 const channelRef = (channel: OverviewChannel) => ({
   id: channel.id,
@@ -70,7 +90,16 @@ const channelRef = (channel: OverviewChannel) => ({
   identifier: channel.identifier,
 });
 
-const FILTER_KEYS = ['app', 'user', 'clippers', 'days', 'view'];
+const FILTER_KEYS = [
+  'app',
+  'user',
+  'clippers',
+  'days',
+  'view',
+  'kind',
+  'lang',
+  'life',
+];
 
 const useQueryState = () => {
   const { ready, params, setParams } = usePersistedFilters(
@@ -78,6 +107,8 @@ const useQueryState = () => {
     FILTER_KEYS
   );
   const days = Number(params.get('days'));
+  const kind = params.get('kind');
+  const life = params.get('life');
   return {
     ready,
     app: params.get('app'),
@@ -85,6 +116,11 @@ const useQueryState = () => {
     clippers: params.get('clippers'),
     days: PERIODS.includes(days) ? days : 30,
     view: (params.get('view') === 'formats' ? 'formats' : 'accounts') as View,
+    kind: FORMAT_KINDS.find((k) => k === kind) || null,
+    lang: params.get('lang'),
+    life: (life === 'all' || FORMAT_LIFECYCLES.some((l) => l === life)
+      ? life
+      : 'current') as LifecycleFilter,
     setApp: (app: string | null) => setParams({ app }),
     setUser: (user: string | null) => setParams({ user }),
     setClippers: (clippers: string | null) => setParams({ clippers }),
@@ -92,6 +128,11 @@ const useQueryState = () => {
       setParams({ days: value === 30 ? null : String(value) }),
     setView: (view: View) =>
       setParams({ view: view === 'accounts' ? null : view }),
+    setKind: (value: FormatKind | null) => setParams({ kind: value }),
+    setLang: (value: string | null) => setParams({ lang: value }),
+    setLife: (value: LifecycleFilter) =>
+      setParams({ life: value === 'current' ? null : value }),
+    showAllFormats: () => setParams({ kind: null, lang: null, life: 'all' }),
   };
 };
 
@@ -125,6 +166,40 @@ const Section = ({
   </section>
 );
 
+const FilterSelect = ({
+  value,
+  items,
+  label,
+  onChange,
+}: {
+  value: string;
+  items: { value: string; label: string }[];
+  label: string;
+  onChange: (value: string) => void;
+}) => (
+  <Select
+    value={value}
+    items={items}
+    onValueChange={(v) => v && onChange(String(v))}
+  >
+    <SelectTrigger
+      className="data-[size=default]:h-10 max-md:min-w-0 max-md:flex-1 md:data-[size=default]:h-8"
+      aria-label={label}
+    >
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent>
+      <SelectGroup>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectGroup>
+    </SelectContent>
+  </Select>
+);
+
 export const FormatsPage = () => {
   const t = useT();
   const {
@@ -134,11 +209,18 @@ export const FormatsPage = () => {
     clippers,
     days,
     view,
+    kind,
+    lang,
+    life,
     setApp,
     setUser,
     setClippers,
     setDays,
     setView,
+    setKind,
+    setLang,
+    setLife,
+    showAllFormats,
   } = useQueryState();
   const { data: apps } = useApps();
   const { data: formats } = useFormats();
@@ -148,6 +230,7 @@ export const FormatsPage = () => {
   const [formatSheet, setFormatSheet] = useState<FormatSheetState | null>(null);
   const [assignSheet, setAssignSheet] = useState<AssignSheetState | null>(null);
   const [appsOpen, setAppsOpen] = useState(false);
+  const [mergeTarget, setMergeTarget] = useState<Format | null>(null);
 
   const appItems = useMemo(
     () => [
@@ -161,6 +244,35 @@ export const FormatsPage = () => {
     value: String(d),
     label: t('last_days', { days: d }),
   }));
+  const kindItems = [
+    { value: ALL, label: t('formats_ssot_kind_all') },
+    ...FORMAT_KINDS.map((k) => ({ value: k, label: t(kindLabelKey[k]) })),
+  ];
+  const languages = useMemo(
+    () =>
+      [
+        ...new Set(
+          (formats || []).flatMap((f) => (f.language ? [f.language] : []))
+        ),
+      ].sort(),
+    [formats]
+  );
+  const languageItems = [
+    { value: ALL, label: t('formats_ssot_language_all') },
+    ...languages.map((l) => ({ value: l, label: l.toUpperCase() })),
+    // a saved filter for a language no format has any more stays selectable
+    ...(lang && !languages.includes(lang)
+      ? [{ value: lang, label: lang.toUpperCase() }]
+      : []),
+  ];
+  const lifecycleItems = [
+    { value: 'current', label: t('formats_ssot_lifecycle_current') },
+    { value: 'all', label: t('formats_ssot_lifecycle_all') },
+    ...FORMAT_LIFECYCLES.map((l) => ({
+      value: l,
+      label: t(lifecycleLabelKey[l]),
+    })),
+  ];
 
   // "Alle": one section per app, accounts without an app last
   const groups = useMemo(() => {
@@ -180,6 +292,12 @@ export const FormatsPage = () => {
       },
     ].filter((g) => g.channels.length);
   }, [channels, apps, app, t]);
+
+  // a new format is made for the app the page shows
+  const createState: FormatSheetState = {
+    mode: 'create',
+    ...(app && app !== NO_APP ? { appId: app } : {}),
+  };
 
   const openAssign = (channel: OverviewChannel, formatId?: string) =>
     setAssignSheet({ channel: channelRef(channel), formatId });
@@ -258,6 +376,28 @@ export const FormatsPage = () => {
           </SelectGroup>
         </SelectContent>
       </Select>
+      {view === 'formats' ? (
+        <>
+          <FilterSelect
+            value={kind || ALL}
+            items={kindItems}
+            label={t('formats_ssot_filter_kind')}
+            onChange={(v) => setKind(v === ALL ? null : (v as FormatKind))}
+          />
+          <FilterSelect
+            value={lang || ALL}
+            items={languageItems}
+            label={t('formats_ssot_filter_language')}
+            onChange={(v) => setLang(v === ALL ? null : v)}
+          />
+          <FilterSelect
+            value={life}
+            items={lifecycleItems}
+            label={t('formats_ssot_filter_lifecycle')}
+            onChange={(v) => setLife(v as LifecycleFilter)}
+          />
+        </>
+      ) : null}
       <ToggleGroup
         value={[view]}
         onValueChange={(v) => v.length && setView(v[0] as View)}
@@ -306,7 +446,7 @@ export const FormatsPage = () => {
         <Button
           size="sm"
           variant="outline"
-          onClick={() => setFormatSheet({ mode: 'create' })}
+          onClick={() => setFormatSheet(createState)}
         >
           {t('formats_new_title')}
         </Button>
@@ -384,7 +524,7 @@ export const FormatsPage = () => {
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button onClick={() => setFormatSheet({ mode: 'create' })}>
+              <Button onClick={() => setFormatSheet(createState)}>
                 <PlusIcon data-icon="inline-start" />
                 {t('formats_new_title')}
               </Button>
@@ -394,13 +534,47 @@ export const FormatsPage = () => {
       }
       const runsHere = (id: string) =>
         channels.some((c) => c.formats.some((f) => f.formatId === id));
+      // a format made for the app belongs to it even before it runs anywhere
+      const belongsHere = (format: Format) =>
+        runsHere(format.id) || (!!app && format.appId === app);
+      const matching = formats.filter(
+        (f) =>
+          (!kind || f.kind === kind) &&
+          (!lang || f.language === lang) &&
+          lifecycleMatches(life, f)
+      );
+      const hidden = formats.length - matching.length;
       // with a filter, formats of other accounts would only be noise
       const narrowed = !!app || !!user;
-      const shown = narrowed ? formats.filter((f) => runsHere(f.id)) : formats;
-      const idle = narrowed ? formats.filter((f) => !runsHere(f.id)) : [];
+      const shown = narrowed ? matching.filter(belongsHere) : matching;
+      // idle: could run here but does not; formats of another app stay out
+      const idle = narrowed
+        ? matching.filter(
+            (f) =>
+              !belongsHere(f) &&
+              (!app || app === NO_APP || !f.appId || f.appId === app)
+          )
+        : [];
       return (
         <div className="flex flex-col gap-6">
-          {!shown.length ? (
+          {!shown.length && hidden > 0 ? (
+            <Empty className="border border-dashed">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <LayersIcon />
+                </EmptyMedia>
+                <EmptyTitle>{t('formats_ssot_empty_filter_title')}</EmptyTitle>
+                <EmptyDescription>
+                  {t('formats_ssot_empty_filter_description')}
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button variant="outline" onClick={showAllFormats}>
+                  {t('formats_ssot_show_all')}
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : !shown.length ? (
             <Empty className="border border-dashed">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -426,9 +600,11 @@ export const FormatsPage = () => {
                   channels={channels}
                   days={days}
                   showApp={!app}
+                  summary={overview.data?.formatSummaries?.[format.id]}
                   onEdit={() =>
                     setFormatSheet({ mode: 'edit', formatId: format.id })
                   }
+                  onMerge={() => setMergeTarget(format)}
                   onEditAssignment={(channel) => openAssign(channel, format.id)}
                   onAssign={(channel) =>
                     setAssignSheet({
@@ -457,6 +633,18 @@ export const FormatsPage = () => {
                   </button>
                 </span>
               ))}
+            </p>
+          ) : null}
+          {hidden > 0 && shown.length ? (
+            <p className="text-sm text-muted-foreground">
+              {t('formats_ssot_hidden_by_filter', { count: hidden })}{' '}
+              <button
+                type="button"
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+                onClick={showAllFormats}
+              >
+                {t('formats_ssot_show_all')}
+              </button>
             </p>
           ) : null}
         </div>
@@ -507,7 +695,7 @@ export const FormatsPage = () => {
             </Button>
             <Button
               className="h-10 md:h-8"
-              onClick={() => setFormatSheet({ mode: 'create' })}
+              onClick={() => setFormatSheet(createState)}
             >
               <PlusIcon data-icon="inline-start" />
               {t('formats_new_title')}
@@ -528,6 +716,10 @@ export const FormatsPage = () => {
         }}
       />
       <AppsSheet open={appsOpen} onClose={() => setAppsOpen(false)} />
+      <MergeFormatDialog
+        target={mergeTarget}
+        onClose={() => setMergeTarget(null)}
+      />
     </PageBody>
   );
 };

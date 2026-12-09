@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import {
+  ArrowUpRightIcon,
   ChartLineIcon,
   EllipsisVerticalIcon,
   LayersIcon,
@@ -67,11 +68,11 @@ const FormatRow = ({
   const t = useT();
   const { stats } = format;
   return (
-    <li>
+    <li className="flex items-center gap-1">
       <button
         type="button"
         onClick={onClick}
-        className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 md:grid-cols-[1fr_repeat(3,4.5rem)]"
+        className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 md:grid-cols-[1fr_repeat(3,4.5rem)]"
       >
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -126,6 +127,18 @@ const FormatRow = ({
           })}
         </span>
       </button>
+      <Link
+        href={`/formats/${format.formatId}`}
+        className={buttonVariants({
+          variant: 'ghost',
+          size: 'icon-sm',
+          className: 'size-9 shrink-0 text-muted-foreground md:size-7',
+        })}
+        aria-label={t('formats_ssot_open_details_of', { name: format.name })}
+        title={t('formats_ssot_open_details')}
+      >
+        <ArrowUpRightIcon />
+      </Link>
     </li>
   );
 };
@@ -194,11 +207,10 @@ export const AccountCard = ({
           <ChannelResponsible channelId={channel.id} labelled />
           <Link
             href={analyticsHref(channel.id, days)}
-            className={buttonVariants({
-              variant: 'outline',
-              size: 'sm',
-              className: 'h-9 max-sm:w-9 max-sm:px-0 md:h-7',
-            })}
+            className={cn(
+              buttonVariants({ variant: 'outline', size: 'sm' }),
+              'h-9 max-sm:w-9 max-sm:px-0 md:h-7'
+            )}
           >
             <ChartLineIcon data-icon="inline-start" />
             <span className="max-sm:sr-only">
