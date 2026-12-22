@@ -54,6 +54,8 @@ import {
   ChannelAvatar,
   ChannelLink,
 } from '@vibeschedule/frontend/components/launches/channel.avatar';
+import { isInboxUpload } from '@vibeschedule/helpers/posts/tiktok.inbox';
+import { useUser } from '@vibeschedule/frontend/components/layout/user.context';
 import { ManualBadge } from '@vibeschedule/frontend/components/launches/manual.badge';
 import {
   lightboxMedia,
@@ -130,12 +132,21 @@ const statusMeta: Record<
   },
 };
 
-export const StatusBadge: FC<{ state: State; className?: string }> = ({
-  state,
+const inboxMeta = {
+  ...statusMeta.QUEUE,
+  label: 'inbox_upload',
+  chip: 'border-sky-500/40 bg-sky-500/10',
+};
+
+const postMeta = (post: CalendarPost) =>
+  isInboxUpload(post) ? inboxMeta : statusMeta[post.state] || statusMeta.QUEUE;
+
+const StatusBadge: FC<{ post: CalendarPost; className?: string }> = ({
+  post,
   className,
 }) => {
   const t = useT();
-  const meta = statusMeta[state] || statusMeta.QUEUE;
+  const meta = postMeta(post);
   return (
     <Badge variant="outline" className={cn(meta.badge, className)}>
       <span className={cn('size-1.5 rounded-full', meta.dot)} />
@@ -261,6 +272,48 @@ const usePostActions = () => {
   return { edit, remove, statistics, preview };
 };
 
+const inboxLabels = new Map([
+  ['PROCESSING_UPLOAD', 'inbox_processing'],
+  ['PROCESSING_DOWNLOAD', 'inbox_processing'],
+  ['SEND_TO_USER_INBOX', 'inbox_sent'],
+  ['PUBLISH_COMPLETE', 'inbox_published'],
+  ['FAILED', 'inbox_failed'],
+]);
+
+const InboxStatus: FC<{ post: CalendarPost }> = ({ post }) => {
+  const t = useT();
+  const user = useUser();
+  const fetch = useFetch();
+  const [result, setResult] = useState<{ status: string; reason?: string }>();
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch(`/posts/${post.id}/inbox-status`, { method: 'POST' });
+      setResult(response.ok ? await response.json() : { status: 'UNKNOWN' });
+    } catch {
+      setResult({ status: 'UNKNOWN' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Alert variant={result?.status === 'FAILED' ? 'destructive' : 'default'}>
+      <AlertDescription aria-live="polite">
+        {t(busy ? 'inbox_checking' : result
+          ? inboxLabels.get(result.status) || 'inbox_unknown'
+          : 'inbox_unchecked')}
+        {!busy && result?.reason && <span>{result.reason}</span>}
+        {user?.role === 'ADMIN' && post.releaseId?.startsWith('p_inbox_') && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={check}>
+            {t('inbox_check')}
+          </Button>
+        )}
+      </AlertDescription>
+    </Alert>
+  );
+};
+
 const PostPreview: FC<{ post: CalendarPost; onEdit: () => void }> = ({
   post,
   onEdit,
@@ -302,7 +355,7 @@ const PostPreview: FC<{ post: CalendarPost; onEdit: () => void }> = ({
           </div>
         </div>
         {post.manual && <ManualBadge />}
-        <StatusBadge state={post.state} />
+        <StatusBadge post={post} />
       </div>
       {post.state === 'ERROR' && (
         <Alert variant="destructive">
@@ -312,6 +365,7 @@ const PostPreview: FC<{ post: CalendarPost; onEdit: () => void }> = ({
           </AlertDescription>
         </Alert>
       )}
+      {isInboxUpload(post) && <InboxStatus key={post.id} post={post} />}
       {isLoading ? (
         <div className="flex flex-col gap-2">
           <Skeleton className="h-4 w-full" />
@@ -364,7 +418,7 @@ const PostPreview: FC<{ post: CalendarPost; onEdit: () => void }> = ({
         </>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        {post.state === 'PUBLISHED' && post.releaseURL?.startsWith('http') && (
+        {post.state === 'PUBLISHED' && !isInboxUpload(post) && post.releaseURL?.startsWith('http') && (
           <Button
             variant="outline"
             className="h-10 md:h-8"
@@ -419,13 +473,13 @@ const PostActionsMenu: FC<{ post: CalendarPost; className?: string }> = ({
             <CopyIcon />
             {t('duplicate_post')}
           </DropdownMenuItem>
-          {post.state === 'PUBLISHED' && (
+          {post.state === 'PUBLISHED' && !isInboxUpload(post) && (
             <DropdownMenuItem onClick={() => statistics(post)}>
               <BarChart3Icon />
               {t('post_statistics')}
             </DropdownMenuItem>
           )}
-          {post.state === 'PUBLISHED' && post.releaseURL?.startsWith('http') && (
+          {post.state === 'PUBLISHED' && !isInboxUpload(post) && post.releaseURL?.startsWith('http') && (
             <DropdownMenuItem
               render={
                 <a href={post.releaseURL} target="_blank" rel="noreferrer" />
@@ -456,7 +510,7 @@ const PostChip: FC<{
 }> = memo(({ post, date, variant }) => {
   const t = useT();
   const { edit } = usePostActions();
-  const meta = statusMeta[post.state] || statusMeta.QUEUE;
+  const meta = postMeta(post);
   const [{ isDragging }, drag] = useDrag(
     () => ({
       type: 'post',
@@ -522,6 +576,9 @@ const PostChip: FC<{
             )}
           />
         )}
+        {isInboxUpload(post) && variant !== 'day' && (
+          <span className="truncate font-medium">{t('inbox_short')}</span>
+        )}
         {post.manual && variant !== 'day' && (
           <ManualBadge
             variant="inline"
@@ -550,7 +607,7 @@ const PostChip: FC<{
         {text || t('no_content')}
       </span>
       {variant === 'day' && post.manual && <ManualBadge />}
-      {variant === 'day' && <StatusBadge state={post.state} />}
+      {variant === 'day' && <StatusBadge post={post} />}
       <PostActionsMenu
         post={post}
         className={cn(
@@ -1001,7 +1058,7 @@ const PostRow: FC<{ post: CalendarPost }> = ({ post }) => {
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {post.manual && <ManualBadge />}
-          <StatusBadge state={post.state} />
+          <StatusBadge post={post} />
         </div>
       </div>
       <PostActionsMenu post={post} />
@@ -1038,7 +1095,7 @@ export const ListView = () => {
         : listState === 'draft'
         ? t('no_draft_posts')
         : listState === 'published'
-        ? t('no_published_posts')
+        ? t('no_published_or_uploaded')
         : t('no_posts');
     return (
       <Empty className="flex-1">

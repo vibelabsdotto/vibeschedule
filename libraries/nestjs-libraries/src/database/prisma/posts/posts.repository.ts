@@ -143,6 +143,7 @@ export class PostsRepository {
           publishDate: true,
           releaseURL: true,
           releaseId: true,
+          settings: true,
           state: true,
           group: true,
           creationMethod: true,

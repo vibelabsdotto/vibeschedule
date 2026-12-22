@@ -18,6 +18,7 @@ import {
   notAtPfm,
   postsByHand,
 } from '@vibeschedule/helpers/channels/pending.channel';
+import { isInboxUpload } from '@vibeschedule/helpers/posts/tiktok.inbox';
 import { retryAt } from '@vibeschedule/helpers/posts/pfm.retry';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -567,6 +568,21 @@ export class PostsService {
     return {
       converted: await this._postRepository.makeChannelManual(orgId, id),
     };
+  }
+
+  async inboxStatus(orgId: string, postId: string) {
+    const post = await this._postRepository.getPost(orgId, postId);
+    if (!post || !isInboxUpload(post) || !post.releaseId?.startsWith('p_inbox_')) {
+      throw new NotFoundException();
+    }
+    try {
+      return await this._pfmClient.tiktokUploadStatus(
+        post.integration.internalId,
+        post.releaseId
+      );
+    } catch {
+      return { status: 'UNKNOWN' };
+    }
   }
 
   async postAnalytics(orgId: string, postId: string): Promise<AnalyticsData[]> {

@@ -226,7 +226,7 @@ export class PfmClient implements OnApplicationBootstrap {
   // the @ needs user.info.profile, which PfM does not ask for, so it comes
   // from the feed, see channel.handle.ts). Reading the single account makes
   // PfM refresh an expired token. Only when an admin asks for it.
-  async tiktokProfile(accountId: string): Promise<PlatformProfile> {
+  private async tiktokAccessToken(accountId: string) {
     if (notAtPfm(accountId)) {
       throw new PfmError(400, 'Der Kanal ist nicht mit Post for Me verbunden.');
     }
@@ -237,8 +237,40 @@ export class PfmClient implements OnApplicationBootstrap {
     if (!account.access_token) {
       throw new PfmError(502, 'Kein Zugang zum TikTok-Account');
     }
+    return account.access_token;
+  }
+
+  async tiktokUploadStatus(accountId: string, publishId: string) {
+    const token = await this.tiktokAccessToken(accountId);
+    const response = await fetch(
+      'https://open.tiktokapis.com/v2/post/publish/status/fetch/',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json; charset=UTF-8',
+        },
+        body: JSON.stringify({ publish_id: publishId }),
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    const body = (await response.json()) as {
+      data?: { status?: string; fail_reason?: string };
+      error?: { code?: string };
+    };
+    if (!response.ok || body.error?.code !== 'ok' || !body.data?.status) {
+      return { status: 'UNKNOWN' };
+    }
+    return {
+      status: body.data.status,
+      reason: body.data.status === 'FAILED' ? body.data.fail_reason : undefined,
+    };
+  }
+
+  async tiktokProfile(accountId: string): Promise<PlatformProfile> {
+    const token = await this.tiktokAccessToken(accountId);
     const response = await fetch(TIKTOK_USER_INFO, {
-      headers: { Authorization: `Bearer ${account.access_token}` },
+      headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(15_000),
     });
     const body = (await response.json().catch(() => ({}))) as {
