@@ -7,6 +7,7 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@vibeschedule/nestjs-libraries/user/org.from.request';
@@ -26,9 +27,17 @@ import { ChangeDateDto } from '@vibeschedule/nestjs-libraries/dtos/posts/change.
 import { CreateTagDto } from '@vibeschedule/nestjs-libraries/dtos/posts/create.tag.dto';
 import { assertValidPosts } from '@vibeschedule/backend/api/routes/posts.validation.exception';
 
+import { AdminGuard } from '@vibeschedule/backend/services/auth/admin.guard';
+
 @Controller('/posts')
 export class PostsController {
   constructor(private _postsService: PostsService) {}
+
+  @Post('/:id/inbox-status')
+  @UseGuards(AdminGuard)
+  inboxStatus(@GetOrgFromRequest() org: Organization, @Param('id') id: string) {
+    return this._postsService.inboxStatus(org.id, id);
+  }
 
   @Get('/tags')
   async getTags(@GetOrgFromRequest() org: Organization) {

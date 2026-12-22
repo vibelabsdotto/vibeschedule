@@ -54,7 +54,7 @@ const listStates: { value: ListStateFilter; label: string }[] = [
   { value: 'all', label: 'all' },
   { value: 'scheduled', label: 'scheduled' },
   { value: 'draft', label: 'draft' },
-  { value: 'published', label: 'published' },
+  { value: 'published', label: 'published_or_uploaded' },
 ];
 
 const toggleItem =
