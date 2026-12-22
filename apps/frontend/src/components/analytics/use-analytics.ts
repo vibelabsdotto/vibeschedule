@@ -7,7 +7,9 @@ import { useFetch } from '@vibeschedule/helpers/utils/custom.fetch';
 import type {
   AccountAnalytics,
   AnalyticsOverview,
+  FeedState,
 } from '@vibeschedule/helpers/utils/analytics.types';
+import { useFeedPolling } from '@vibeschedule/frontend/components/layout/feed-state';
 import type { TeamUser } from '@vibeschedule/helpers/channels/channel.filter';
 
 export const PERIODS = [7, 14, 30, 90] as const;
@@ -34,7 +36,7 @@ const swrOptions = {
   shouldRetryOnError: false,
 };
 
-function useJson<T>(url: string | null) {
+function useJson<T extends FeedState>(url: string | null) {
   const fetch = useFetch();
   const load = async (path: string) => {
     const res = await fetch(path);
@@ -45,7 +47,8 @@ function useJson<T>(url: string | null) {
     return res.json();
   };
   const swr = useSWR<T>(url, load, swrOptions);
-  // reloads past the 5 min feed cache of the backend
+  useFeedPolling(swr.data, swr.mutate);
+  // has the backend fetch the feeds anew, polling brings the new numbers
   const refresh = () =>
     url
       ? swr.mutate(load(`${url}${url.includes('?') ? '&' : '?'}fresh=1`), {

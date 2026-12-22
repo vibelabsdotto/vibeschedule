@@ -46,7 +46,8 @@ export class FormatsController {
     return this._formatsService.overview(
       org.id,
       channelFilter(query, user.id),
-      query.days || 30
+      query.days || 30,
+      true
     );
   }
 
@@ -56,7 +57,7 @@ export class FormatsController {
     @Param('id') id: string,
     @Query() query: FormatDetailQueryDto
   ) {
-    return this._formatsService.detail(org.id, id, query);
+    return this._formatsService.detail(org.id, id, query, true);
   }
 
   @Post('/')

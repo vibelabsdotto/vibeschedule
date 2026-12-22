@@ -445,10 +445,15 @@ const feedFormats = [
 const feedSetup = () => {
   const fetched: string[] = [];
   const integrations = {
-    feedPosts: async (internalId: string) => {
+    readFeed: async (internalId: string) => {
       fetched.push(internalId);
       if (internalId === 'spc_c') throw new Error('PfM 500');
-      return feeds[internalId] || [];
+      return {
+        posts: feeds[internalId] || [],
+        at: Date.now(),
+        refreshing: false,
+        failed: false,
+      };
     },
   };
   const assignment = (integrationId: string) => ({

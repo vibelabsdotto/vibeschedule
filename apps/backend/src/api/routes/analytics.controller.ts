@@ -6,12 +6,15 @@ import {
   SessionUser,
 } from '@vibeschedule/nestjs-libraries/user/user.from.request';
 import { channelFilter } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/channel.filter';
-import { IntegrationService } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/integration.service';
+import {
+  IntegrationService,
+  MAX_ANALYTICS_DAYS,
+} from '@vibeschedule/nestjs-libraries/database/prisma/integrations/integration.service';
 import { PostsService } from '@vibeschedule/nestjs-libraries/database/prisma/posts/posts.service';
 
 // 1 to 90 days, 7 when missing: longer ranges page through too much feed
 export const analyticsDays = (days?: string) =>
-  Number(days) > 0 ? Math.min(Math.floor(Number(days)), 90) : 7;
+  Number(days) > 0 ? Math.min(Math.floor(Number(days)), MAX_ANALYTICS_DAYS) : 7;
 
 @Controller('/analytics')
 export class AnalyticsController {
@@ -34,7 +37,8 @@ export class AnalyticsController {
       org.id,
       analyticsDays(days),
       channelFilter({ app, user: responsible, clippers }, user.id),
-      fresh === '1'
+      fresh === '1',
+      true
     );
   }
 
@@ -49,7 +53,9 @@ export class AnalyticsController {
       org.id,
       integration,
       analyticsDays(days),
-      fresh === '1'
+      fresh === '1',
+      false,
+      true
     );
   }
 

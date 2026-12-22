@@ -4,6 +4,17 @@ import type { FeedMedia } from '../posts/post.media';
 // Metric values are lifetime counts of the posts published in a period, so a
 // day's value belongs to the posts published that day, not to views on that day.
 
+// How current numbers made of the channels' PfM feeds are. The web app gets
+// the stored feeds at once, they are refreshed behind that.
+export interface FeedState {
+  // the oldest feed among the channels, null when there is none
+  fetchedAt: string | null;
+  // newer numbers are on the way, the same request has them soon
+  refreshing: boolean;
+  // channels showing older numbers because their feed cannot be refreshed
+  refreshFailed: number;
+}
+
 export interface AnalyticsMetric {
   // flat key, the PfM metric path with dots replaced by underscores
   key: string;
@@ -58,7 +69,7 @@ export interface AnalyticsPost {
   media?: FeedMedia | null;
 }
 
-export interface AccountAnalytics {
+export interface AccountAnalytics extends FeedState {
   channel: AnalyticsChannel;
   days: number;
   metrics: AnalyticsMetric[];
@@ -69,7 +80,6 @@ export interface AccountAnalytics {
   change: Record<string, number | null>;
   series: AnalyticsDay[];
   posts: AnalyticsPost[];
-  fetchedAt: string;
 }
 
 export interface OverviewChannel {
@@ -82,9 +92,11 @@ export interface OverviewChannel {
   // daily posts and primary metric
   series: Array<{ date: string; posts: number; value: number }>;
   error: string | null;
+  // `error` only says that the numbers are still being fetched
+  pending?: boolean;
 }
 
-export interface AnalyticsOverview {
+export interface AnalyticsOverview extends FeedState {
   days: number;
   from: string;
   to: string;
@@ -96,5 +108,4 @@ export interface AnalyticsOverview {
     series: Array<{ date: string; posts: number; value: number }>;
   };
   channels: OverviewChannel[];
-  fetchedAt: string;
 }

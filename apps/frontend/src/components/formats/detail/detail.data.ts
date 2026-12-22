@@ -12,6 +12,8 @@ import type {
   RESOURCE_KINDS,
 } from '@vibeschedule/helpers/formats/format.metrics';
 import { useJson } from '@vibeschedule/frontend/lib/use-json';
+import { useFeedPolling } from '@vibeschedule/frontend/components/layout/feed-state';
+import type { FeedState } from '@vibeschedule/helpers/utils/analytics.types';
 import {
   useAppList,
   useChannelList,
@@ -183,7 +185,7 @@ export interface FormatDetailReference {
   post: FormatDetailPost | null;
 }
 
-export interface FormatDetail {
+export interface FormatDetail extends FeedState {
   id: string;
   name: string;
   description: string | null;
@@ -246,11 +248,13 @@ export const useFormatDetail = (
   hitThreshold?: number
 ) => {
   const json = useJson();
-  return useSWR<FormatDetail>(
+  const swr = useSWR<FormatDetail>(
     id ? formatDetailKey(id, days, hitThreshold) : null,
     json,
     { revalidateOnFocus: false, keepPreviousData: true }
   );
+  useFeedPolling(swr.data, swr.mutate);
+  return swr;
 };
 
 export const useDetailApps = () => useAppList();

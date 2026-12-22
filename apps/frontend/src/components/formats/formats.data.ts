@@ -9,6 +9,8 @@ import {
   useAppList,
   useChannelList,
 } from '@vibeschedule/frontend/lib/shared-data';
+import { useFeedPolling } from '@vibeschedule/frontend/components/layout/feed-state';
+import type { FeedState } from '@vibeschedule/helpers/utils/analytics.types';
 import type {
   FormatResource,
   FormatSpec,
@@ -127,7 +129,7 @@ export interface OverviewChannel {
   feedError: string | null;
 }
 
-export interface Overview {
+export interface Overview extends FeedState {
   days: number;
   since: string;
   channels: OverviewChannel[];
@@ -162,11 +164,13 @@ export const useOverview = (
   if (app) query.set('app', app);
   if (user) query.set('user', user);
   if (clippers) query.set('clippers', clippers);
-  return useSWR<Overview>(
+  const swr = useSWR<Overview>(
     enabled ? `/formats/overview?${query}` : null,
     json,
     swrOptions
   );
+  useFeedPolling(swr.data, swr.mutate);
+  return swr;
 };
 
 export const useFormats = () => {

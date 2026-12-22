@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import {
   isStableAvatar,
@@ -66,7 +67,6 @@ import {
   analyticsRange,
   AnalyticsRange,
   dailySeries,
-  mapLimit,
   metricDefs,
   metricValues,
   engagementRate,
@@ -74,6 +74,13 @@ import {
   periodTotals,
   postDay,
 } from '@vibeschedule/nestjs-libraries/integrations/analytics.compute';
+import {
+  FeedCache,
+  FeedPending,
+  feedState,
+  type FeedRead,
+  type FeedReadOptions,
+} from '@vibeschedule/nestjs-libraries/database/prisma/integrations/feed.cache';
 import type {
   AccountAnalytics,
   AnalyticsChannel,
@@ -86,13 +93,18 @@ dayjs.extend(utc);
 // feed pages for one analytics request, TikTok caps a page at 20 posts and
 // Facebook at 10
 const MAX_FEED_PAGES = 30;
-const FEED_TTL = 5 * 60_000;
-const FEED_CONCURRENCY = 4;
+// the longest period of the analytics pages
+export const MAX_ANALYTICS_DAYS = 90;
+// every channel's feed is refreshed in the background once a day
+const WARM_INTERVAL = 3_600_000;
+const WARM_MAX_AGE = 24 * 3_600_000;
+// how long an overview waits for channels whose feed is not stored yet
+export const FEED_MAX_WAIT = 10_000;
 // how far back a post given by link or id is looked up in the feed
 const FEED_LOOKUP_DAYS = 365;
 
 @Injectable()
-export class IntegrationService {
+export class IntegrationService implements OnApplicationBootstrap {
   constructor(
     private _integrationRepository: IntegrationRepository,
     private _pfmClient: PfmClient,
@@ -100,10 +112,19 @@ export class IntegrationService {
   ) {}
 
   private readonly _logger = new Logger(IntegrationService.name);
-  private _feedCache = new Map<
-    string,
-    { since: number; at: number; posts: Promise<PfmFeedPost[]> }
-  >();
+  private _feeds = new FeedCache({
+    fetch: (internalId, since, slot) =>
+      this.fetchFeed(internalId, dayjs.utc(since), slot),
+    // the posts of a channel PfM does not know are in the database anyway
+    load: async (internalId) =>
+      notAtPfm(internalId)
+        ? null
+        : this._integrationRepository.feedSnapshot(internalId),
+    save: async (internalId, snapshot) =>
+      notAtPfm(internalId)
+        ? null
+        : this._integrationRepository.saveFeedSnapshot(internalId, snapshot),
+  });
 
   catalogue() {
     return {
@@ -283,7 +304,7 @@ export class IntegrationService {
         metrics: post.metrics,
       }))
     );
-    this._feedCache.delete(channel.internalId);
+    this._feeds.forget(channel.internalId);
     return { saved: posts.length };
   }
 
@@ -585,42 +606,51 @@ export class IntegrationService {
     };
   }
 
-  // Feed posts of a channel published since the given day, newest first.
-  // Cached per channel for a few minutes: a fetch serves every later `since`.
+  // Feed posts of a channel published since the given day, newest first,
+  // at most a few minutes old
   async feedPosts(internalId: string, since: dayjs.Dayjs, fresh = false) {
-    const hit = this._feedCache.get(internalId);
-    if (
-      !fresh &&
-      hit &&
-      Date.now() - hit.at < FEED_TTL &&
-      hit.since <= since.valueOf()
-    ) {
-      return (await hit.posts).filter(
-        (p) => !dayjs.utc(p.posted_at).isBefore(since)
-      );
-    }
-    const posts = this.fetchFeed(internalId, since);
-    this._feedCache.set(internalId, {
-      since: since.valueOf(),
-      at: Date.now(),
-      posts,
-    });
-    posts.catch(() => {
-      if (this._feedCache.get(internalId)?.posts === posts) {
-        this._feedCache.delete(internalId);
-      }
-    });
-    return posts;
+    return (await this.readFeed(internalId, since, { fresh })).posts;
   }
 
-  private async fetchFeed(internalId: string, since: dayjs.Dayjs) {
+  // The same with its age. With `stale` it answers with what is stored and
+  // refreshes behind that (feed.cache.ts).
+  readFeed(internalId: string, since: dayjs.Dayjs, options?: FeedReadOptions) {
+    return this._feeds.read(internalId, since, options);
+  }
+
+  // Keeps the longest range of the analytics stored for every channel, so no
+  // page waits for a first fetch
+  onApplicationBootstrap() {
+    if (!process.env.POST_FOR_ME_API_KEY) {
+      return;
+    }
+    const warm = () =>
+      this.warmFeeds().catch((err) =>
+        this._logger.warn(`Warming the feeds failed: ${err}`)
+      );
+    warm();
+    setInterval(warm, WARM_INTERVAL).unref();
+  }
+
+  private async warmFeeds() {
+    const { since } = analyticsRange(MAX_ANALYTICS_DAYS);
+    const ids = await this._integrationRepository.feedChannels();
+    await Promise.allSettled(
+      ids.map((id) => this._feeds.warm(id, since, WARM_MAX_AGE))
+    );
+  }
+
+  private async fetchFeed(
+    internalId: string,
+    since: dayjs.Dayjs,
+    slot: <T>(page: () => Promise<T>) => Promise<T>
+  ) {
     const posts: PfmFeedPost[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < MAX_FEED_PAGES; page++) {
-      const { data, meta } = await this.feedPage(internalId, {
-        cursor,
-        limit: 50,
-      });
+      const { data, meta } = await slot(() =>
+        this.feedPage(internalId, { cursor, limit: 50 })
+      );
       if (!page) {
         this.learnHandle(internalId, data);
       }
@@ -735,12 +765,14 @@ export class IntegrationService {
   // KPIs of a channel for the last `days` days against the days before,
   // with the daily series and every post of the period
   // `withMedia` adds the archived slides and cover of every post
+  // `stale` answers with the stored feed and refreshes it behind that
   async accountAnalytics(
     org: string,
     id: string,
     days: number,
     fresh = false,
-    withMedia = false
+    withMedia = false,
+    stale = false
   ): Promise<AccountAnalytics> {
     const integration = (
       await this._integrationRepository.getIntegrationsList(org)
@@ -749,12 +781,11 @@ export class IntegrationService {
       throw new NotFoundException('Kanal nicht gefunden');
     }
     const range = analyticsRange(days);
-    const feed = await this.feedPosts(
-      integration.internalId,
-      range.since,
-      fresh
-    );
-    const report = this.channelReport(integration, feed, range);
+    const feed = await this.readFeed(integration.internalId, range.since, {
+      fresh,
+      stale,
+    });
+    const report = this.channelReport(integration, feed.posts, range);
 
     const links = await this._integrationRepository.postsForFeed(
       org,
@@ -808,7 +839,7 @@ export class IntegrationService {
             : {}),
         };
       }),
-      fetchedAt: new Date().toISOString(),
+      ...feedState([feed]),
     };
   }
 
@@ -818,7 +849,8 @@ export class IntegrationService {
     org: string,
     days: number,
     filter: ChannelFilter = {},
-    fresh = false
+    fresh = false,
+    stale = false
   ): Promise<AnalyticsOverview> {
     const range = analyticsRange(days);
     const integrations = await this._integrationRepository.getIntegrationsList(
@@ -826,17 +858,17 @@ export class IntegrationService {
       filter
     );
 
-    const channels = await mapLimit(
-      integrations,
-      FEED_CONCURRENCY,
-      async (integration): Promise<OverviewChannel> => {
+    const feeds: (FeedRead | Error)[] = [];
+    const channels = await Promise.all(
+      integrations.map(async (integration): Promise<OverviewChannel> => {
         try {
-          const feed = await this.feedPosts(
+          const feed = await this.readFeed(
             integration.internalId,
             range.since,
-            fresh
+            { fresh, stale, maxWait: FEED_MAX_WAIT }
           );
-          const report = this.channelReport(integration, feed, range);
+          feeds.push(feed);
+          const report = this.channelReport(integration, feed.posts, range);
           const key = report.primary;
           return {
             channel: report.channel,
@@ -857,6 +889,9 @@ export class IntegrationService {
             error: null,
           };
         } catch (e) {
+          const error =
+            e instanceof Error ? e : new Error('Feed nicht erreichbar');
+          feeds.push(error);
           const report = this.channelReport(integration, [], range);
           return {
             channel: report.channel,
@@ -866,10 +901,11 @@ export class IntegrationService {
             previous: report.previous,
             change: {},
             series: range.dates.map((date) => ({ date, posts: 0, value: 0 })),
-            error: e instanceof Error ? e.message : 'Feed nicht erreichbar',
+            error: error.message,
+            ...(error instanceof FeedPending ? { pending: true } : {}),
           };
         }
-      }
+      })
     );
 
     // sum by label, so the same metric adds up across platforms
@@ -917,7 +953,7 @@ export class IntegrationService {
         })),
       },
       channels,
-      fetchedAt: new Date().toISOString(),
+      ...feedState(feeds),
     };
   }
 
