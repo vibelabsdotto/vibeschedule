@@ -13,6 +13,7 @@ import {
   PageBody,
   PageHeader,
 } from '@vibeschedule/frontend/components/layout/page-header';
+import { FeedStateLine } from '@vibeschedule/frontend/components/layout/feed-state';
 import { Button } from '@vibeschedule/frontend/components/ui/button';
 import {
   Select,
@@ -62,14 +63,16 @@ export function AnalyticsView() {
   const apps = useApps();
   const overview = useOverview(days, app, user, clippers, ready && !account);
   const detail = useAccount(ready ? account : null, days);
-  const [refreshing, setRefreshing] = useState(false);
+  const shown = account ? detail.data : overview.data;
+  const [requested, setRequested] = useState(false);
+  const refreshing = requested || !!shown?.refreshing;
 
   const refresh = async () => {
-    setRefreshing(true);
+    setRequested(true);
     try {
       await (account ? detail.refresh() : overview.refresh());
     } finally {
-      setRefreshing(false);
+      setRequested(false);
     }
   };
 
@@ -210,6 +213,8 @@ export function AnalyticsView() {
           </>
         }
       />
+
+      <FeedStateLine state={shown} />
 
       {account ? (
         <AccountSection

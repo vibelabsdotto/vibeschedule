@@ -324,6 +324,18 @@ enum FeedMediaKind {
   VIDEO
 }
 
+/// The feed of a channel as Post for Me last gave it, so analytics and
+/// formats show numbers at once and after a restart too. Only a copy: it is
+/// refilled by itself (feed.cache.ts). Keyed by the PfM account.
+model FeedSnapshot {
+  internalId String   @id
+  /// the feed posts, newest first
+  posts      Json
+  /// [{ since, at }]: the posts since `since` are as of `at` (epoch ms)
+  coverage   Json
+  updatedAt  DateTime @updatedAt
+}
+
 /// A post on the public profile of a channel without a connection
 /// (pending.channel.ts). PfM has no feed for such a channel, so a collector
 /// reads the profile without a login and sends what it shows

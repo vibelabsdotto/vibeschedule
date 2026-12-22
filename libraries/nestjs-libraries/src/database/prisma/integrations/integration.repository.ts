@@ -9,6 +9,7 @@ import {
 } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/channel.filter';
 import { TeamUser } from '@vibeschedule/helpers/channels/channel.filter';
 import { FeedMedia } from '@vibeschedule/helpers/posts/post.media';
+import type { FeedSnapshot } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/feed.cache';
 import { randomUUID } from 'crypto';
 import {
   NOT_AT_PFM_PREFIXES,
@@ -68,7 +69,8 @@ export class IntegrationRepository {
     private _inspiration: PrismaRepository<'inspirationLink'>,
     private _clipperAccounts: PrismaRepository<'clipperAccount'>,
     private _offlineFeed: PrismaRepository<'offlineFeedPost'>,
-    private _feedMedia: PrismaRepository<'feedPostMedia'>
+    private _feedMedia: PrismaRepository<'feedPostMedia'>,
+    private _feedSnapshots: PrismaRepository<'feedSnapshot'>
   ) {}
 
   // the channel behind a feed, for work done after fetching it
@@ -76,6 +78,44 @@ export class IntegrationRepository {
     return this._integration.model.integration.findFirst({
       where: { internalId, deletedAt: null },
       select: { id: true, organizationId: true, providerIdentifier: true },
+    });
+  }
+
+  // the accounts whose feed PfM has
+  async feedChannels() {
+    const rows = await this._integration.model.integration.findMany({
+      where: {
+        deletedAt: null,
+        disabled: false,
+        NOT: NOT_AT_PFM_PREFIXES.map((prefix) => ({
+          internalId: { startsWith: prefix },
+        })),
+      },
+      distinct: ['internalId'],
+      select: { internalId: true },
+    });
+    return rows.map((row) => row.internalId);
+  }
+
+  // the feed of a channel as PfM last gave it (feed.cache.ts)
+  async feedSnapshot(internalId: string): Promise<FeedSnapshot | null> {
+    const row = await this._feedSnapshots.model.feedSnapshot.findUnique({
+      where: { internalId },
+      select: { posts: true, coverage: true },
+    });
+    return row as unknown as FeedSnapshot | null;
+  }
+
+  saveFeedSnapshot(internalId: string, { posts, coverage }: FeedSnapshot) {
+    const data = {
+      posts: posts as unknown as Prisma.InputJsonArray,
+      coverage: coverage as unknown as Prisma.InputJsonArray,
+    };
+    return this._feedSnapshots.model.feedSnapshot.upsert({
+      where: { internalId },
+      create: { internalId, ...data },
+      update: data,
+      select: { internalId: true },
     });
   }
 

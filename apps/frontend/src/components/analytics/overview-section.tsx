@@ -248,7 +248,9 @@ export function OverviewSection({
                       {c.channel.name}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {c.error
+                      {c.pending
+                        ? t('analytics_loading')
+                        : c.error
                         ? t('analytics_channel_error')
                         : t('analytics_posts_count', { count: c.current.posts })}
                       {c.channel.app ? ` · ${c.channel.app.name}` : ''}
@@ -311,7 +313,11 @@ export function OverviewSection({
                             <span className="truncate font-medium">
                               {c.channel.name}
                             </span>
-                            {c.error ? (
+                            {c.pending ? (
+                              <span className="truncate text-xs text-muted-foreground">
+                                {t('analytics_loading')}
+                              </span>
+                            ) : c.error ? (
                               <span className="flex items-center gap-1 truncate text-xs text-destructive">
                                 <CircleAlertIcon className="size-3" />
                                 {t('analytics_channel_error')}

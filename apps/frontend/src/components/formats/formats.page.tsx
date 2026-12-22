@@ -15,6 +15,7 @@ import {
   PageBody,
   PageHeader,
 } from '@vibeschedule/frontend/components/layout/page-header';
+import { FeedStateLine } from '@vibeschedule/frontend/components/layout/feed-state';
 import {
   Button,
   buttonVariants,
@@ -761,6 +762,7 @@ export const FormatsPage = () => {
       />
       {filterBar}
       {hint}
+      <FeedStateLine state={overview.data} />
       {content()}
       <FormatSheet state={formatSheet} onClose={() => setFormatSheet(null)} />
       <AssignSheet

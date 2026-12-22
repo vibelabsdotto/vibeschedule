@@ -44,8 +44,17 @@ export function analyticsRange(days: number, now = dayjs()): AnalyticsRange {
   };
 }
 
+// en-CA writes YYYY-MM-DD; one formatter for all posts, dayjs.tz makes a new
+// one per call, which took most of the time of an overview
+const berlinDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ANALYTICS_TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export const postDay = (post: PfmFeedPost) =>
-  dayjs(post.posted_at).tz(ANALYTICS_TZ).format('YYYY-MM-DD');
+  berlinDay.format(dayjs(post.posted_at).toDate());
 
 const valueAt = (source: unknown, path: string) => {
   const value = path

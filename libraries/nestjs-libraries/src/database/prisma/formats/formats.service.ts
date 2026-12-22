@@ -19,7 +19,11 @@ import {
   FormatRow,
   FormatsRepository,
 } from '@vibeschedule/nestjs-libraries/database/prisma/formats/formats.repository';
-import { IntegrationService } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/integration.service';
+import {
+  FEED_MAX_WAIT,
+  IntegrationService,
+} from '@vibeschedule/nestjs-libraries/database/prisma/integrations/integration.service';
+import { feedState } from '@vibeschedule/nestjs-libraries/database/prisma/integrations/feed.cache';
 import {
   FeedPostFormatDto,
   FormatAssetDto,
@@ -358,7 +362,13 @@ export class FormatsService {
   // Per channel: its formats with the posts of the range and, for published
   // posts, the metrics from the PfM feed; per format the same summed up over
   // all channels of the filter
-  async overview(orgId: string, filter: ChannelFilter, days: number) {
+  // `stale` answers with the stored feeds and refreshes them behind that
+  async overview(
+    orgId: string,
+    filter: ChannelFilter,
+    days: number,
+    stale = false
+  ) {
     const since = this.since(days);
     const channels = await this._formatsRepository.channelsWithFormats(
       orgId,
@@ -376,7 +386,11 @@ export class FormatsService {
         hitThresholdOf(normalizeFormatSpec(f.spec)?.hitThreshold),
       ])
     );
-    const { feeds, feedErrors } = await this.loadFeeds(channels, since);
+    const { feeds, feedErrors, state } = await this.loadFeeds(
+      channels,
+      since,
+      stale
+    );
 
     // per format over all channels, for formatSummaries
     const totals = new Map<
@@ -570,6 +584,7 @@ export class FormatsService {
       since: since.toISOString(),
       channels: result,
       formatSummaries,
+      ...state,
     };
   }
 
@@ -579,7 +594,8 @@ export class FormatsService {
   async detail(
     orgId: string,
     id: string,
-    query: { days?: number; hitThreshold?: number } = {}
+    query: { days?: number; hitThreshold?: number } = {},
+    stale = false
   ) {
     const format = await this._formatsRepository.detail(orgId, id);
     if (!format) {
@@ -598,7 +614,11 @@ export class FormatsService {
       this._formatsRepository.postsWithMedia(orgId, channelIds, since.toDate()),
       this._formatsRepository.feedFormats(channelIds),
     ]);
-    const { feeds, feedErrors } = await this.loadFeeds(channels, since);
+    const { feeds, feedErrors, state } = await this.loadFeeds(
+      channels,
+      since,
+      stale
+    );
 
     const references = new Map(
       format.referencePosts.map((ref) => [
@@ -759,6 +779,7 @@ export class FormatsService {
       days,
       since: since.toISOString(),
       hitThreshold,
+      ...state,
       summary: computeFormatSummary(
         published.map((p) => p.metrics),
         {
@@ -984,30 +1005,38 @@ export class FormatsService {
       .startOf('day');
   }
 
-  // the feeds of the range, a few at a time (PfM rate limits bursts);
-  // null for a disabled channel or a feed that failed
+  // the feeds of the range; null for a disabled channel or a feed that failed
   private async loadFeeds(
     channels: { id: string; internalId: string; disabled: boolean }[],
-    since: dayjs.Dayjs
+    since: dayjs.Dayjs,
+    stale: boolean
   ) {
     const feedErrors = new Map<string, string>();
-    const feeds = await mapLimit<
-      (typeof channels)[number],
-      PfmFeedPost[] | null
-    >(channels, FEED_CONCURRENCY, (channel) =>
-      channel.disabled
-        ? Promise.resolve(null)
-        : this._integrationService
-            .feedPosts(channel.internalId, since)
-            .catch((err: Error) => {
-              this._logger.warn(
-                `feed of ${channel.internalId} failed: ${err.message}`
-              );
-              feedErrors.set(channel.id, err.message);
-              return null;
-            })
+    const reads = await Promise.all(
+      channels.map((channel) =>
+        channel.disabled
+          ? null
+          : this._integrationService
+              .readFeed(channel.internalId, since, {
+                stale,
+                maxWait: FEED_MAX_WAIT,
+              })
+              .catch((err: Error) => {
+                this._logger.warn(
+                  `feed of ${channel.internalId} failed: ${err.message}`
+                );
+                feedErrors.set(channel.id, err.message);
+                return err;
+              })
+      )
     );
-    return { feeds, feedErrors };
+    return {
+      feeds: reads.map((read) =>
+        read && !(read instanceof Error) ? read.posts : null
+      ),
+      feedErrors,
+      state: feedState(reads),
+    };
   }
 
   private async getOrThrow(orgId: string, id: string) {

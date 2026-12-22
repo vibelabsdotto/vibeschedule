@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { useT } from '@vibeschedule/react/translation/get.transation.service.client';
 import { PageBody } from '@vibeschedule/frontend/components/layout/page-header';
+import { FeedStateLine } from '@vibeschedule/frontend/components/layout/feed-state';
+import { cn } from '@vibeschedule/frontend/lib/utils';
 import { Badge } from '@vibeschedule/frontend/components/ui/badge';
 import { Button } from '@vibeschedule/frontend/components/ui/button';
 import { Skeleton } from '@vibeschedule/frontend/components/ui/skeleton';
@@ -184,7 +186,7 @@ const Loading = () => (
 export const FormatDetailPage = ({ id }: { id: string }) => {
   const t = useT();
   const { days, tab, setDays, setTab } = useDetailParams();
-  const { data: format, error, isLoading, isValidating, mutate } =
+  const { data: format, error, isLoading, mutate } =
     useFormatDetail(id, days);
   const api = useFormatDetailApi(id);
   const [editing, setEditing] = useState(false);
@@ -315,9 +317,13 @@ export const FormatDetailPage = ({ id }: { id: string }) => {
       ) : null}
 
       <div
-        className={isValidating ? 'opacity-70 transition-opacity' : undefined}
-        aria-busy={isValidating}
+        className={cn(
+          'flex flex-col gap-2 transition-opacity',
+          isLoading && 'opacity-70'
+        )}
+        aria-busy={isLoading}
       >
+        <FeedStateLine state={format} />
         <KpiStrip format={format} />
       </div>
 
