@@ -1,5 +1,6 @@
 'use client';
 
+import { TikTokToday } from './tiktok.today';
 import { FC, ReactNode, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import copy from 'copy-to-clipboard';
@@ -273,6 +274,7 @@ const ManualList: FC<{
         title={t('manual_posting')}
         description={t('manual_posting_description')}
       />
+      {user?.role === 'ADMIN' && <TikTokToday userId={user.id} />}
       {user?.role === 'CLIPPER' && <ClipperStartBanner />}
       {user?.role === 'CLIPPER' && <ClipperTasks />}
       {user?.role === 'CLIPPER' && <ClipperBriefs collapsible />}
